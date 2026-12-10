@@ -3,7 +3,7 @@
 Thumbs.db
 desktop.ini
 
-# Конфігурації редакторів коду (VS Code, JetBrains / WebStorm)
+# Конфігурації редакторів коду (VS Code, JetBrains)
 .vscode/
 .idea/
 *.swp
