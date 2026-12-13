@@ -1,12 +1,219 @@
-/* Базові стилі каркаса (стилізація буде додана у наступних практикумах) */
-* {
+/* Крок 2. Глобальний reset та box-sizing */
+*, *::before, *::after {
   box-sizing: border-box;
-  margin: 0;
-  padding: 0;
 }
 
+/* Крок 3. Базова типографіка та палітра неба */
 body {
-  font-family: system-ui, -apple-system, sans-serif;
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 1rem;
   line-height: 1.5;
+  color: #0f2942;
+  background-color: #eef6fd;
+}
+
+h1, h2, h3, p {
+  margin-top: 0;
+}
+
+/* Крок 4. Стилізація header (лінійний градієнт неба, padding 24px, білий акцентний текст) */
+.site-header {
+  background: linear-gradient(135deg, #0d3b66 0%, #1d6fa5 55%, #4ea8de 100%);
+  color: #ffffff;
+  padding: 24px;
+  border-bottom: 3px solid #90e0ef;
+}
+
+.site-header h1 {
+  font-size: 2.25rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+  letter-spacing: -0.02em;
+}
+
+.main-nav a {
+  display: inline-block;
+  color: #ffffff;
+  text-decoration: none;
+  font-weight: 500;
+  margin-right: 20px;
+  padding: 4px 0;
+  border-bottom: 2px solid transparent;
+}
+
+.main-nav a:hover,
+.main-nav a:focus {
+  border-bottom-color: #ffffff;
+}
+
+/* Крок 5. Центрування main та відступи між section */
+.container {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 16px 0;
+}
+
+.panel {
+  background-color: #ffffff;
+  border: 1px solid #cce3f6;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 24px;
+}
+
+.panel h2 {
+  font-size: 1.35rem;
+  color: #0d3b66;
+  margin-bottom: 14px;
+}
+
+/* Форма пошуку міста */
+.search-form label {
+  display: inline-block;
+  font-weight: 600;
+  margin-right: 8px;
+}
+
+.search-form input {
+  padding: 8px 12px;
+  font-size: 1rem;
+  font-family: inherit;
+  color: #0f2942;
+  background-color: #f7fbff;
+  border: 1px solid #90c2e7;
+  border-radius: 8px;
+  margin-right: 8px;
+}
+
+.search-form input:focus {
+  outline: none;
+  border-color: #1d6fa5;
+}
+
+.search-form button {
+  padding: 8px 16px;
+  font-size: 1rem;
+  font-family: inherit;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: #1d6fa5;
+  border: 1px solid #1d6fa5;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.search-form button:hover {
+  background-color: #0d3b66;
+}
+
+/* Поточна погода */
+.weather-icon {
+  display: block;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 8px;
+}
+
+.city-name {
+  font-weight: 600;
+  color: #1d6fa5;
+  margin-bottom: 4px;
+}
+
+.temp-main {
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: #0d3b66;
+  line-height: 1.2;
+  margin-bottom: 6px;
+}
+
+.weather-desc {
+  margin-bottom: 12px;
+  color: #2b4c6f;
+}
+
+.metrics-list {
+  margin: 0;
+  padding-left: 20px;
+  color: #2b4c6f;
+}
+
+.metrics-list li {
+  margin-bottom: 4px;
+}
+
+/* Крок 6. Картки днів прогнозу (article) */
+.forecast-card {
+  background-color: #f5faff;
+  border: 1px solid #d0e7fa;
+  border-radius: 12px;
   padding: 16px;
+  margin-bottom: 14px;
+  box-shadow: 0 3px 10px rgba(13, 59, 102, 0.08);
+}
+
+.forecast-card:last-child {
+  margin-bottom: 0;
+}
+
+.forecast-card h3 {
+  font-size: 1.15rem;
+  color: #0d3b66;
+  margin-bottom: 8px;
+}
+
+.forecast-temp {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #0d3b66;
+  line-height: 1.2;
+  margin-bottom: 4px;
+}
+
+.temp-night {
+  font-size: 1.15rem;
+  font-weight: 500;
+  color: #4a7298;
+}
+
+.forecast-desc {
+  margin-bottom: 0;
+  color: #2b4c6f;
+}
+
+/* Крок 7. Стилізація aside «Що вдягнути» та footer */
+.clothing-aside {
+  max-width: 928px;
+  margin: 0 auto 24px;
+  padding: 18px 20px;
+  background-color: #dff1ff;
+  border: 1px solid #b6dcf8;
+  border-left: 4px solid #1d6fa5;
+  border-radius: 10px;
+}
+
+.clothing-aside h2 {
+  font-size: 1.2rem;
+  color: #0d3b66;
+  margin-bottom: 8px;
+}
+
+.clothing-aside p {
+  margin-bottom: 0;
+  color: #163a5c;
+}
+
+.site-footer {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px 16px 28px;
+  border-top: 1px solid #cce3f6;
+  font-size: 0.875rem;
+  color: #527394;
+}
+
+.site-footer p {
+  margin-bottom: 4px;
 }

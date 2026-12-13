@@ -7,77 +7,84 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <header>
+  <header class="site-header">
     <h1>Погодний дашборд</h1>
-    <nav aria-label="Основна навігація">
+    <nav class="main-nav" aria-label="Основна навігація">
       <a href="#current">Поточна погода</a>
       <a href="#forecast">Прогноз</a>
       <a href="#clothing-tip">Порада</a>
     </nav>
   </header>
 
-  <main>
-    <section id="city-search">
+  <main class="container">
+    <section id="city-search" class="panel search-panel">
       <h2>Вибір міста</h2>
-      <form action="#" method="get">
+      <form class="search-form" action="#" method="get">
         <label for="city-input">Місто</label>
         <input type="text" id="city-input" name="city" value="Київ" placeholder="Введіть назву міста">
         <button type="submit">Показати погоду</button>
       </form>
     </section>
 
-    <section id="current">
+    <section id="current" class="panel current-weather">
       <h2>Поточна погода</h2>
-      <img src="assets/img/sunny.svg" alt="Сонячно, без опадів">
-      <p>Місто: Київ</p>
-      <p>Температура: +21&deg;C, ясно</p>
-      <p>Відчувається як: +20&deg;C</p>
-      <p>Вологість: 48%</p>
-      <p>Вітер: 3,5 м/с, північно-західний</p>
-      <p>Атмосферний тиск: 752 мм рт. ст.</p>
+      <img class="weather-icon" src="assets/img/sunny.svg" alt="Сонячно, без опадів">
+      <p class="city-name">Місто: Київ</p>
+      <p class="temp-main">+21&deg;C</p>
+      <p class="weather-desc">Ясно, відчувається як +20&deg;C</p>
+      <ul class="metrics-list">
+        <li>Вологість: 48%</li>
+        <li>Вітер: 3,5 м/с, північно-західний</li>
+        <li>Атмосферний тиск: 752 мм рт. ст.</li>
+      </ul>
     </section>
 
-    <section id="forecast">
+    <section id="forecast" class="panel forecast-section">
       <h2>Прогноз на тиждень</h2>
 
-      <article>
+      <article class="card forecast-card">
         <h3>П'ятниця</h3>
-        <img src="assets/img/partly-cloudy.svg" alt="Мінлива хмарність">
-        <p>+19&deg;C / +11&deg;C, мінлива хмарність</p>
+        <img class="weather-icon" src="assets/img/partly-cloudy.svg" alt="Мінлива хмарність">
+        <p class="forecast-temp">+19&deg;C <span class="temp-night">/ +11&deg;C</span></p>
+        <p class="forecast-desc">Мінлива хмарність</p>
       </article>
 
-      <article>
+      <article class="card forecast-card">
         <h3>Субота</h3>
-        <img src="assets/img/cloudy.svg" alt="Хмарно з проясненнями">
-        <p>+18&deg;C / +10&deg;C, хмарно</p>
+        <img class="weather-icon" src="assets/img/cloudy.svg" alt="Хмарно з проясненнями">
+        <p class="forecast-temp">+18&deg;C <span class="temp-night">/ +10&deg;C</span></p>
+        <p class="forecast-desc">Хмарно</p>
       </article>
 
-      <article>
+      <article class="card forecast-card">
         <h3>Неділя</h3>
-        <img src="assets/img/rain.svg" alt="Невеликий дощ">
-        <p>+15&deg;C / +9&deg;C, короткочасний дощ</p>
+        <img class="weather-icon" src="assets/img/rain.svg" alt="Невеликий дощ">
+        <p class="forecast-temp">+15&deg;C <span class="temp-night">/ +9&deg;C</span></p>
+        <p class="forecast-desc">Короткочасний дощ</p>
       </article>
 
-      <article>
+      <article class="card forecast-card">
         <h3>Понеділок</h3>
-        <img src="assets/img/sunny.svg" alt="Ясно та сонячно">
-        <p>+20&deg;C / +11&deg;C, сонячно</p>
+        <img class="weather-icon" src="assets/img/sunny.svg" alt="Ясно та сонячно">
+        <p class="forecast-temp">+20&deg;C <span class="temp-night">/ +11&deg;C</span></p>
+        <p class="forecast-desc">Сонячно</p>
       </article>
 
-      <article>
+      <article class="card forecast-card">
         <h3>Вівторок</h3>
-        <img src="assets/img/sunny.svg" alt="Ясно, без опадів">
-        <p>+22&deg;C / +12&deg;C, ясно</p>
+        <img class="weather-icon" src="assets/img/sunny.svg" alt="Ясно, без опадів">
+        <p class="forecast-temp">+22&deg;C <span class="temp-night">/ +12&deg;C</span></p>
+        <p class="forecast-desc">Ясно</p>
       </article>
     </section>
   </main>
 
-  <aside id="clothing-tip">
+  <aside id="clothing-tip" class="clothing-aside">
     <h2>Що вдягнути сьогодні</h2>
     <p>Погода тепла та сонячна, але ввечері можливе похолодання до +11&deg;C. Підійде легка бавовняна сорочка або футболка та тонка вітрівка чи джинсова куртка на вечір.</p>
   </aside>
 
-  <footer>
+  <footer class="site-footer">
     <p>Джерело метеоданих: навчальний макет даних Погодного дашборду.</p>
     <p>Виконав: Аліфіренко Кирило Олександрович, група ІП-52 (ФІОТ КПІ), 2026.</p>
   </footer>
