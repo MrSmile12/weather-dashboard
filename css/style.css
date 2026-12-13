@@ -396,3 +396,15 @@ h1, h2, h3, p {
     padding: 20px 32px 32px;
   }
 }
+
+/* Практична робота №7: підсумок середньої температури та клас cold для морозних днів */
+.avg-temp {
+  font-weight: 600;
+  color: #0d3b66;
+  margin-bottom: 14px;
+}
+
+.forecast-card.cold {
+  border-left: 4px solid #1d6fa5;
+  background-color: #e6f2fc;
+}
