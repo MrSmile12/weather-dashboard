@@ -408,3 +408,120 @@ h1, h2, h3, p {
   border-left: 4px solid #1d6fa5;
   background-color: #e6f2fc;
 }
+
+/* Практична робота №8: форма додавання прогнозу, валідація та кнопка «Найтепліший день» */
+.forecast-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.forecast-header-row h2 {
+  margin-bottom: 0;
+}
+
+.secondary-btn {
+  padding: 8px 14px;
+  font-size: 0.95rem;
+  font-family: inherit;
+  font-weight: 600;
+  color: #0d3b66;
+  background-color: #e6f2fc;
+  border: 1px solid #8ec2eb;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.secondary-btn:hover,
+.secondary-btn:focus {
+  background-color: #cfe6fa;
+}
+
+.hottest-day-output {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #1b4978;
+  background-color: #f2f8fe;
+  border-left: 3px solid #d9822b;
+  padding: 8px 12px;
+  border-radius: 6px;
+  margin-bottom: 16px;
+}
+
+.add-forecast-form {
+  background-color: #f8fbff;
+  border: 1px solid #d0e7fa;
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 16px;
+}
+
+.add-forecast-form h3 {
+  font-size: 1.05rem;
+  color: #0d3b66;
+  margin-bottom: 12px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+@media (min-width: 600px) {
+  .form-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form-field label {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: #0f2942;
+}
+
+.form-field input {
+  padding: 9px 11px;
+  font-size: 0.95rem;
+  font-family: inherit;
+  color: #0f2942;
+  background-color: #ffffff;
+  border: 1px solid #90c2e7;
+  border-radius: 8px;
+}
+
+.form-field input:invalid {
+  border-color: #b42318;
+}
+
+.field-error {
+  min-height: 18px;
+  font-size: 0.82rem;
+  color: #b42318;
+}
+
+.add-forecast-form button[type="submit"] {
+  padding: 9px 16px;
+  font-size: 0.95rem;
+  font-family: inherit;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: #1d6fa5;
+  border: 1px solid #1d6fa5;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.add-forecast-form button[type="submit"]:hover {
+  background-color: #0d3b66;
+}

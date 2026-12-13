@@ -52,7 +52,36 @@
     </div>
 
     <section id="forecast" class="panel forecast-section">
-      <h2>Прогноз на тиждень</h2>
+      <div class="forecast-header-row">
+        <h2>Прогноз на тиждень</h2>
+        <button type="button" id="hottest-day-btn" class="secondary-btn">Найтепліший день</button>
+      </div>
+      <p id="hottest-day-output" class="hottest-day-output">Найтепліший день: ще не визначено.</p>
+
+      <form id="forecast-form" class="add-forecast-form" novalidate>
+        <h3>Додати день до прогнозу</h3>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="day-input">День тижня</label>
+            <input type="text" id="day-input" name="day" required placeholder="Наприклад: Пт">
+            <span class="field-error" id="day-error" aria-live="polite"></span>
+          </div>
+
+          <div class="form-field">
+            <label for="temp-input">Температура (&deg;C)</label>
+            <input type="number" id="temp-input" name="tempC" required min="-50" max="50" step="1" placeholder="Наприклад: 19">
+            <span class="field-error" id="temp-error" aria-live="polite"></span>
+          </div>
+
+          <div class="form-field">
+            <label for="desc-input">Опис погоди</label>
+            <input type="text" id="desc-input" name="description" placeholder="Наприклад: Мінлива хмарність">
+            <span class="field-error" id="desc-error" aria-live="polite"></span>
+          </div>
+        </div>
+        <button type="submit">Додати до прогнозу</button>
+      </form>
+
       <p id="avg-temp" class="avg-temp">Середня температура за період: завантажується...</p>
 
       <div id="forecast-cards" class="cards">
