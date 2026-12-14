@@ -1,6 +1,6 @@
 // Обрано Vue 3 (глобальна CDN-збірка без збірки та Node.js): реактивність через data()/computed
 // та компоненти з props дозволяють оновлювати картки прогнозу без ручних DOM-маніпуляцій.
-console.log('script.js підключено (Vue 3 + localStorage + IndexedDB)');
+console.log('script.js підключено (Vue 3 + IndexedDB + Canvas requestAnimationFrame)');
 
 // Ендпоінт публічного Open-Meteo API для поточної погоди в Києві (без ключа)
 const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast?latitude=50.45&longitude=30.52&current=temperature_2m,weather_code&timezone=auto';
@@ -150,7 +150,7 @@ const forecastApp = Vue.createApp({
 /* Ручну функцію renderForecast із Практикуму №7 замінено реактивним компонентом WeatherCard
    та директивою v-for у Vue 3: список перемальовується автоматично зі стану items. */
 
-// Елементи форми, кнопки та блоку Open-Meteo і збережених міст
+// Елементи форми, кнопки, Canvas-анімації та блоку Open-Meteo і збережених міст
 const forecastForm = document.querySelector('#forecast-form');
 const dayInput = document.querySelector('#day-input');
 const tempInput = document.querySelector('#temp-input');
@@ -160,6 +160,8 @@ const tempErrorEl = document.querySelector('#temp-error');
 const hottestDayBtn = document.querySelector('#hottest-day-btn');
 const hottestDayOutput = document.querySelector('#hottest-day-output');
 const refreshBtn = document.querySelector('#refresh-weather-btn');
+const toggleCanvasBtn = document.querySelector('#toggle-canvas-btn');
+const weatherCanvas = document.querySelector('#weather-canvas');
 const loadingStatusEl = document.querySelector('#loading-status');
 const apiErrorBannerEl = document.querySelector('#api-error-banner');
 const apiCurrentSummaryEl = document.querySelector('#api-current-summary');
@@ -170,6 +172,197 @@ const savedCityLatInput = document.querySelector('#saved-city-lat');
 const savedCityLonInput = document.querySelector('#saved-city-lon');
 const savedCitiesListEl = document.querySelector('#saved-cities-list');
 const syncCitiesBtn = document.querySelector('#sync-cities-btn');
+const currentCityNameEl = document.querySelector('.current-weather .city-name');
+const currentTempMainEl = document.querySelector('.current-weather .temp-main');
+const currentWeatherDescEl = document.querySelector('.current-weather .weather-desc');
+
+// Стан Canvas-анімації варіанта 1 залежно від поточного weatherCode з Open-Meteo / IndexedDB
+const weatherAnimState = {
+  weatherCode: 0,
+  temperature: 21,
+  sunAngle: 0,
+  cloudShift: 0,
+  rainDrops: Array.from({ length: 14 }, (_, idx) => ({
+    x: 16 + ((idx * 17) % 64),
+    y: 44 + ((idx * 13) % 44),
+    speed: 1.5 + (idx % 3) * 0.45,
+    length: 7 + (idx % 3) * 2
+  })),
+  snowFlakes: Array.from({ length: 12 }, (_, idx) => ({
+    x: 16 + ((idx * 19) % 64),
+    y: 44 + ((idx * 11) % 44),
+    speed: 0.7 + (idx % 3) * 0.25,
+    phase: idx * 0.6
+  })),
+  rafId: null,
+  isRunning: true
+};
+
+// Визначає режим анімації за кодом погоди WMO (rain, snow, cloudy, partly-cloudy, clear)
+function getWeatherAnimationMode(code) {
+  if ([51, 53, 55, 61, 63, 65, 80, 95].includes(code)) {
+    return 'rain';
+  }
+  if ([71, 73, 75].includes(code)) {
+    return 'snow';
+  }
+  if ([3, 45, 48].includes(code)) {
+    return 'cloudy';
+  }
+  if ([1, 2].includes(code)) {
+    return 'partly-cloudy';
+  }
+  return 'clear';
+}
+
+// Малює обертове сонце на Canvas
+function drawSun(ctx, cx, cy, radius, angle) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+
+  ctx.strokeStyle = '#ffd166';
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  const rays = 10;
+  for (let i = 0; i < rays; i++) {
+    const theta = (i * Math.PI * 2) / rays;
+    const x1 = Math.cos(theta) * (radius + 4);
+    const y1 = Math.sin(theta) * (radius + 4);
+    const x2 = Math.cos(theta) * (radius + 11);
+    const y2 = Math.sin(theta) * (radius + 11);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = '#ffb703';
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// Малює хмару на Canvas із плавним горизонтальним зсувом
+function drawCloud(ctx, x, y, scale, color = '#f1f7fd') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(-14, 4, 11, 0, Math.PI * 2);
+  ctx.arc(0, -2, 14, 0, Math.PI * 2);
+  ctx.arc(15, 4, 10, 0, Math.PI * 2);
+  ctx.rect(-14, 4, 29, 11);
+  ctx.fill();
+  ctx.restore();
+}
+
+// Один кадр анімації погоди на Canvas через requestAnimationFrame
+function drawWeatherFrame() {
+  if (!weatherCanvas) return;
+  const ctx = weatherCanvas.getContext('2d');
+  if (!ctx) return;
+
+  const w = weatherCanvas.width;
+  const h = weatherCanvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const mode = getWeatherAnimationMode(weatherAnimState.weatherCode);
+  weatherAnimState.sunAngle += 0.018;
+  weatherAnimState.cloudShift += 0.03;
+  const sway = Math.sin(weatherAnimState.cloudShift) * 3.5;
+
+  if (mode === 'clear') {
+    drawSun(ctx, w / 2, h / 2, 17, weatherAnimState.sunAngle);
+  } else if (mode === 'partly-cloudy') {
+    drawSun(ctx, 36, 36, 13, weatherAnimState.sunAngle);
+    drawCloud(ctx, 54 + sway, 56, 1.05, '#ffffff');
+  } else if (mode === 'cloudy') {
+    drawCloud(ctx, 42 + sway * 0.7, 42, 0.9, '#dcebfa');
+    drawCloud(ctx, 52 - sway, 56, 1.15, '#ffffff');
+  } else if (mode === 'rain') {
+    drawCloud(ctx, 48 + sway * 0.6, 34, 1.12, '#e2eef8');
+    ctx.save();
+    ctx.strokeStyle = '#7cc6fe';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    for (const drop of weatherAnimState.rainDrops) {
+      ctx.beginPath();
+      ctx.moveTo(drop.x, drop.y);
+      ctx.lineTo(drop.x - 2, drop.y + drop.length);
+      ctx.stroke();
+
+      drop.y += drop.speed;
+      if (drop.y > h - 8) {
+        drop.y = 44;
+      }
+    }
+    ctx.restore();
+  } else if (mode === 'snow') {
+    drawCloud(ctx, 48 + sway * 0.6, 34, 1.12, '#eef6fd');
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    for (const flake of weatherAnimState.snowFlakes) {
+      flake.phase += 0.05;
+      const fx = flake.x + Math.sin(flake.phase) * 3;
+      ctx.beginPath();
+      ctx.arc(fx, flake.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      flake.y += flake.speed;
+      if (flake.y > h - 8) {
+        flake.y = 44;
+      }
+    }
+    ctx.restore();
+  }
+
+  if (weatherAnimState.isRunning) {
+    weatherAnimState.rafId = requestAnimationFrame(drawWeatherFrame);
+  }
+}
+
+// Запускає цикл requestAnimationFrame, якщо він ще не активний
+function startWeatherAnimation() {
+  if (weatherAnimState.rafId !== null) return;
+  weatherAnimState.isRunning = true;
+  if (toggleCanvasBtn) {
+    toggleCanvasBtn.textContent = 'Пауза анімації';
+  }
+  weatherAnimState.rafId = requestAnimationFrame(drawWeatherFrame);
+}
+
+// Коректно зупиняє цикл через cancelAnimationFrame
+function stopWeatherAnimation() {
+  weatherAnimState.isRunning = false;
+  if (weatherAnimState.rafId !== null) {
+    cancelAnimationFrame(weatherAnimState.rafId);
+    weatherAnimState.rafId = null;
+  }
+  if (toggleCanvasBtn) {
+    toggleCanvasBtn.textContent = 'Запустити анімацію';
+  }
+}
+
+// Оновлює стан погоди для Canvas та основної картки поточного прогнозу
+function updateCurrentWeatherVisuals(cityName, tempC, weatherCode) {
+  weatherAnimState.weatherCode = Number(weatherCode);
+  weatherAnimState.temperature = Number(tempC);
+
+  const mapped = mapWeatherCode(weatherAnimState.weatherCode);
+  if (currentCityNameEl) {
+    currentCityNameEl.textContent = `Місто: ${cityName}`;
+  }
+  if (currentTempMainEl && !Number.isNaN(weatherAnimState.temperature)) {
+    const prefix = weatherAnimState.temperature > 0 ? '+' : '';
+    currentTempMainEl.textContent = `${prefix}${weatherAnimState.temperature}°C`;
+  }
+  if (currentWeatherDescEl && !Number.isNaN(weatherAnimState.temperature)) {
+    currentWeatherDescEl.textContent = `${mapped.label} (${describeTemp(weatherAnimState.temperature)})`;
+  }
+}
 
 // Стрілкова функція переведення температури з градусів Цельсія у градуси Фаренгейта
 const toFahrenheit = c => (c * 9) / 5 + 32;
@@ -263,12 +456,8 @@ async function deleteCityItem(id) {
     const tx = db.transaction(STORE_CITIES, 'readwrite');
     tx.objectStore(STORE_CITIES).delete(id);
     tx.oncomplete = () => resolve();
-    requestErrorFallback(tx, reject, 'Помилка видалення міста з IndexedDB');
+    tx.onerror = () => reject(tx.error || new Error('Помилка видалення міста з IndexedDB'));
   });
-}
-
-function requestErrorFallback(tx, reject, fallbackMsg) {
-  tx.onerror = () => reject(tx.error || new Error(fallbackMsg));
 }
 
 // Одноразово переносить дані з localStorage в IndexedDB, якщо сховище порожнє та міграція ще не виконана
@@ -321,7 +510,7 @@ function resolveWeatherIcon(description) {
   return 'assets/img/sunny.svg';
 }
 
-// Рендерить список збережених міст із IndexedDB у DOM
+// Рендерить список збережених міст із IndexedDB у DOM (клік по картці перемикає Canvas-анімацію на це місто)
 function renderSavedCities(cities) {
   if (!savedCitiesListEl) return;
   savedCitiesListEl.innerHTML = '';
@@ -362,6 +551,17 @@ function renderSavedCities(cities) {
     const actionsDiv = document.createElement('div');
     actionsDiv.className = 'saved-city-actions';
 
+    const showBtn = document.createElement('button');
+    showBtn.type = 'button';
+    showBtn.className = 'secondary-btn';
+    showBtn.textContent = 'Показати на Canvas';
+    showBtn.addEventListener('click', () => {
+      const code = city.weatherCode !== null && city.weatherCode !== undefined ? city.weatherCode : 0;
+      const temp = city.temperature !== null && city.temperature !== undefined ? city.temperature : 20;
+      updateCurrentWeatherVisuals(city.name, temp, code);
+      startWeatherAnimation();
+    });
+
     const deleteBtn = document.createElement('button');
     deleteBtn.type = 'button';
     deleteBtn.className = 'delete-city-btn';
@@ -379,7 +579,7 @@ function renderSavedCities(cities) {
       }
     });
 
-    actionsDiv.append(deleteBtn);
+    actionsDiv.append(showBtn, deleteBtn);
     card.append(infoWrap, actionsDiv);
     savedCitiesListEl.append(card);
   });
@@ -427,6 +627,9 @@ async function initSavedCitiesStorage() {
     saveToLocalStorage(storedCities);
     renderSavedCities(storedCities);
     setStorageStatus(`Завантажено ${storedCities.length} міст(а) з IndexedDB ("cities").`);
+    if (storedCities.length > 0 && storedCities[0].weatherCode !== null) {
+      updateCurrentWeatherVisuals(storedCities[0].name, storedCities[0].temperature, storedCities[0].weatherCode);
+    }
     await syncSavedCitiesWeather();
   } catch (error) {
     console.error('IndexedDB недоступна або виникла помилка відкриття:', error);
@@ -504,6 +707,8 @@ async function loadData() {
     }
 
     renderCurrentWeatherFromApi(data.current);
+    updateCurrentWeatherVisuals('Київ', data.current.temperature_2m, data.current.weather_code);
+
     const mappedCurrent = mapWeatherCode(data.current.weather_code);
     forecastApp.upsertApiTodayItem(
       Number(data.current.temperature_2m),
@@ -666,6 +871,40 @@ if (refreshBtn) {
   });
 }
 
+// Керування анімацією Canvas (старт/стоп кнопкою або кліком по самому полотну)
+if (toggleCanvasBtn) {
+  toggleCanvasBtn.addEventListener('click', () => {
+    if (weatherAnimState.isRunning) {
+      stopWeatherAnimation();
+    } else {
+      startWeatherAnimation();
+    }
+  });
+}
+
+if (weatherCanvas) {
+  weatherCanvas.addEventListener('click', () => {
+    const demoCodes = [0, 2, 3, 63, 71];
+    const currentIdx = demoCodes.indexOf(weatherAnimState.weatherCode);
+    const nextCode = demoCodes[(currentIdx + 1) % demoCodes.length];
+    updateCurrentWeatherVisuals('Київ (демо коду ' + nextCode + ')', weatherAnimState.temperature, nextCode);
+  });
+}
+
+// Зупиняємо анімацію при приховуванні вкладки та відновлюємо при поверненні
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    stopWeatherAnimation();
+  } else {
+    startWeatherAnimation();
+  }
+});
+
+window.addEventListener('beforeunload', () => {
+  stopWeatherAnimation();
+});
+
+startWeatherAnimation();
 initSavedCitiesStorage();
 loadData();
 

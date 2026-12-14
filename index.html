@@ -32,7 +32,10 @@
       <section id="current" class="panel current-weather temp-warm">
         <div class="current-header-row">
           <h2>Поточна погода</h2>
-          <button type="button" id="refresh-weather-btn" class="refresh-btn">Оновити</button>
+          <div class="current-actions-group">
+            <button type="button" id="toggle-canvas-btn" class="refresh-btn">Пауза анімації</button>
+            <button type="button" id="refresh-weather-btn" class="refresh-btn">Оновити</button>
+          </div>
         </div>
         <p id="loading-status" class="loading-status" hidden aria-live="polite">Завантаження даних з Open-Meteo...</p>
         <p id="api-error-banner" class="api-error-banner" hidden role="alert"></p>
@@ -40,7 +43,13 @@
           <p class="api-meta">Дані Open-Meteo: очікується завантаження...</p>
         </div>
         <div class="current-main-info">
-          <img class="weather-icon" src="assets/img/sunny.svg" alt="Сонячно, без опадів">
+          <canvas
+            id="weather-canvas"
+            class="weather-canvas"
+            width="96"
+            height="96"
+            aria-label="Анімована іконка поточної погоди"
+          ></canvas>
           <div>
             <p class="city-name">Місто: Київ</p>
             <p class="temp-main">+21&deg;C</p>
