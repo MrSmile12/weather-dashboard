@@ -60,6 +60,35 @@
       </aside>
     </div>
 
+    <section id="saved-cities" class="panel saved-cities-panel">
+      <div class="saved-cities-header">
+        <h2>Збережені міста (IndexedDB: cities)</h2>
+        <button type="button" id="sync-cities-btn" class="secondary-btn">Оновити прогноз міст</button>
+      </div>
+      <p id="storage-status" class="storage-status" role="status" aria-live="polite"></p>
+
+      <form id="add-city-form" class="add-city-form" novalidate>
+        <h3>Додати або оновити місто</h3>
+        <div class="city-form-grid">
+          <div class="form-field">
+            <label for="saved-city-name">Назва міста</label>
+            <input type="text" id="saved-city-name" name="cityName" required placeholder="Наприклад: Львів">
+          </div>
+          <div class="form-field">
+            <label for="saved-city-lat">Широта (lat)</label>
+            <input type="number" id="saved-city-lat" name="lat" required step="0.01" min="-90" max="90" value="49.84" placeholder="50.45">
+          </div>
+          <div class="form-field">
+            <label for="saved-city-lon">Довгота (lon)</label>
+            <input type="number" id="saved-city-lon" name="lon" required step="0.01" min="-180" max="180" value="24.03" placeholder="30.52">
+          </div>
+        </div>
+        <button type="submit">Зберегти місто (put)</button>
+      </form>
+
+      <div id="saved-cities-list" class="saved-cities-list"></div>
+    </section>
+
     <section id="forecast" class="panel forecast-section">
       <div class="forecast-header-row">
         <h2>Прогноз на тиждень</h2>

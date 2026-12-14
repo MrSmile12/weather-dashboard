@@ -1,9 +1,18 @@
 // Обрано Vue 3 (глобальна CDN-збірка без збірки та Node.js): реактивність через data()/computed
 // та компоненти з props дозволяють оновлювати картки прогнозу без ручних DOM-маніпуляцій.
-console.log('script.js підключено (Vue 3)');
+console.log('script.js підключено (Vue 3 + localStorage + IndexedDB)');
 
 // Ендпоінт публічного Open-Meteo API для поточної погоди в Києві (без ключа)
 const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast?latitude=50.45&longitude=30.52&current=temperature_2m,weather_code&timezone=auto';
+
+// Ключі для localStorage та прапорця одноразової міграції в IndexedDB
+const LS_CITIES_KEY = 'weatherDashboardCities_v1';
+const LS_MIGRATED_KEY = 'weatherDashboardCitiesMigrated_v1';
+
+// Параметри бази даних та об'єктного сховища IndexedDB для варіанта 1 ("cities", keyPath "id")
+const DB_NAME = 'WeatherDashboardDB';
+const DB_VERSION = 1;
+const STORE_CITIES = 'cities';
 
 // Словник перетворення WMO weather_code з Open-Meteo у текстовий опис та іконку
 const WEATHER_CODE_MAP = {
@@ -35,6 +44,12 @@ const initialForecast = [
   { id: 5, day: 'Вт', tempC: 22, description: 'Ясно', icon: 'assets/img/sunny.svg' },
   { id: 6, day: 'Ср', tempC: 20, description: 'Невелика хмарність', icon: 'assets/img/partly-cloudy.svg' },
   { id: 7, day: 'Чт', tempC: -1, description: 'Легкий мороз, сонячно', icon: 'assets/img/sunny.svg' }
+];
+
+// Базовий список збережених міст (id, name, lat, lon, temperature, weatherCode, time)
+const defaultSavedCities = [
+  { id: 'kyiv', name: 'Київ', lat: 50.45, lon: 30.52, temperature: null, weatherCode: null, time: 'ще не оновлювалося' },
+  { id: 'lviv', name: 'Львів', lat: 49.84, lon: 24.03, temperature: null, weatherCode: null, time: 'ще не оновлювалося' }
 ];
 
 // Компонент картки дня прогнозу: отримує дані через props та перемикає локальний стан showFahrenheit
@@ -135,7 +150,7 @@ const forecastApp = Vue.createApp({
 /* Ручну функцію renderForecast із Практикуму №7 замінено реактивним компонентом WeatherCard
    та директивою v-for у Vue 3: список перемальовується автоматично зі стану items. */
 
-// Елементи форми, кнопки та блоку Open-Meteo
+// Елементи форми, кнопки та блоку Open-Meteo і збережених міст
 const forecastForm = document.querySelector('#forecast-form');
 const dayInput = document.querySelector('#day-input');
 const tempInput = document.querySelector('#temp-input');
@@ -148,6 +163,13 @@ const refreshBtn = document.querySelector('#refresh-weather-btn');
 const loadingStatusEl = document.querySelector('#loading-status');
 const apiErrorBannerEl = document.querySelector('#api-error-banner');
 const apiCurrentSummaryEl = document.querySelector('#api-current-summary');
+const storageStatusEl = document.querySelector('#storage-status');
+const addCityForm = document.querySelector('#add-city-form');
+const savedCityNameInput = document.querySelector('#saved-city-name');
+const savedCityLatInput = document.querySelector('#saved-city-lat');
+const savedCityLonInput = document.querySelector('#saved-city-lon');
+const savedCitiesListEl = document.querySelector('#saved-cities-list');
+const syncCitiesBtn = document.querySelector('#sync-cities-btn');
 
 // Стрілкова функція переведення температури з градусів Цельсія у градуси Фаренгейта
 const toFahrenheit = c => (c * 9) / 5 + 32;
@@ -155,15 +177,137 @@ const toFahrenheit = c => (c * 9) / 5 + 32;
 // Стрілкова функція повертає коротку текстову оцінку температури
 const describeTemp = temp => (temp < 0 ? 'морозно' : temp < 15 ? 'прохолодно' : 'тепло');
 
+// Формує стабільний ідентифікатор міста для keyPath "id"
+function makeCityId(name, lat, lon) {
+  const slug = name.trim().toLowerCase().replace(/[^a-zа-яіїєґ0-9]+/gi, '-').replace(/^-|-$/g, '') || 'city';
+  return `${slug}-${Number(lat).toFixed(2)}-${Number(lon).toFixed(2)}`;
+}
+
+// Зберігає масив міст у localStorage (синхронно через JSON.stringify)
+function saveToLocalStorage(cities) {
+  try {
+    localStorage.setItem(LS_CITIES_KEY, JSON.stringify(cities));
+  } catch (error) {
+    console.error('Помилка запису в localStorage:', error);
+  }
+}
+
+// Зчитує масив міст із localStorage з безпечним розбором JSON у try/catch
+function loadFromLocalStorage() {
+  try {
+    const raw = localStorage.getItem(LS_CITIES_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch (error) {
+    console.error('Пошкоджені дані в localStorage:', error);
+    return null;
+  }
+}
+
+// Виводить повідомлення про стан локального сховища / IndexedDB для користувача
+function setStorageStatus(message, isError = false) {
+  if (!storageStatusEl) return;
+  storageStatusEl.textContent = message;
+  storageStatusEl.classList.toggle('error', isError);
+}
+
+// Відкриває базу даних IndexedDB та створює object store "cities" з keyPath "id" при потребі
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB не підтримується у цьому середовищі'));
+      return;
+    }
+
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+    request.onupgradeneeded = event => {
+      const db = event.target.result;
+      if (!db.objectStoreNames.contains(STORE_CITIES)) {
+        db.createObjectStore(STORE_CITIES, { keyPath: 'id' });
+      }
+    };
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Не вдалося відкрити IndexedDB'));
+  });
+}
+
+// Додає або оновлює запис міста в object store "cities" за допомогою транзакції readwrite та put()
+async function putCityItem(city) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_CITIES, 'readwrite');
+    tx.objectStore(STORE_CITIES).put(city);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('Помилка запису міста в IndexedDB'));
+  });
+}
+
+// Повертає всі збережені міста з object store "cities" через транзакцію readonly та getAll()
+async function getAllCityItems() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_CITIES, 'readonly');
+    const request = tx.objectStore(STORE_CITIES).getAll();
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error || new Error('Помилка читання міст з IndexedDB'));
+  });
+}
+
+// Видаляє місто з object store "cities" за його ключем id через транзакцію readwrite та delete()
+async function deleteCityItem(id) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_CITIES, 'readwrite');
+    tx.objectStore(STORE_CITIES).delete(id);
+    tx.oncomplete = () => resolve();
+    requestErrorFallback(tx, reject, 'Помилка видалення міста з IndexedDB');
+  });
+}
+
+function requestErrorFallback(tx, reject, fallbackMsg) {
+  tx.onerror = () => reject(tx.error || new Error(fallbackMsg));
+}
+
+// Одноразово переносить дані з localStorage в IndexedDB, якщо сховище порожнє та міграція ще не виконана
+async function migrateLocalStorageToIndexedDB() {
+  const alreadyMigrated = localStorage.getItem(LS_MIGRATED_KEY) === 'true';
+  const existingCities = await getAllCityItems();
+  const lsCities = loadFromLocalStorage();
+
+  if (existingCities.length === 0 && !alreadyMigrated) {
+    const sourceList = lsCities && lsCities.length > 0 ? lsCities : defaultSavedCities;
+    for (const city of sourceList) {
+      await putCityItem(city);
+    }
+    localStorage.setItem(LS_MIGRATED_KEY, 'true');
+    saveToLocalStorage(sourceList);
+    setStorageStatus('Виконано одноразову міграцію міст із localStorage у IndexedDB ("cities").');
+    return;
+  }
+
+  if (lsCities && lsCities.length > 0 && !alreadyMigrated) {
+    for (const city of lsCities) {
+      await putCityItem(city);
+    }
+    localStorage.setItem(LS_MIGRATED_KEY, 'true');
+  }
+}
+
 // Перетворює числовий weather_code з Open-Meteo на текстовий опис та шлях до іконки
 function mapWeatherCode(code) {
+  if (code === null || code === undefined) {
+    return { label: 'Немає даних про код погоди', icon: 'assets/img/partly-cloudy.svg' };
+  }
   if (Object.prototype.hasOwnProperty.call(WEATHER_CODE_MAP, code)) {
     return WEATHER_CODE_MAP[code];
   }
   return { label: `Погодний код ${code}`, icon: 'assets/img/partly-cloudy.svg' };
 }
 
-// Підбирає іконку залежно від температури та опису погоди
+// Підбирає іконку залежно від опису погоди
 function resolveWeatherIcon(description) {
   const text = description.toLowerCase();
   if (text.includes('дощ') || text.includes('мряк') || text.includes('гроз')) {
@@ -175,6 +319,124 @@ function resolveWeatherIcon(description) {
       : 'assets/img/cloudy.svg';
   }
   return 'assets/img/sunny.svg';
+}
+
+// Рендерить список збережених міст із IndexedDB у DOM
+function renderSavedCities(cities) {
+  if (!savedCitiesListEl) return;
+  savedCitiesListEl.innerHTML = '';
+
+  if (!cities || cities.length === 0) {
+    const emptyP = document.createElement('p');
+    emptyP.className = 'saved-city-coords';
+    emptyP.textContent = 'Список збережених міст порожній. Додайте місто вище.';
+    savedCitiesListEl.append(emptyP);
+    return;
+  }
+
+  cities.forEach(city => {
+    const card = document.createElement('article');
+    card.className = 'saved-city-card';
+
+    const infoWrap = document.createElement('div');
+
+    const titleP = document.createElement('p');
+    titleP.className = 'saved-city-title';
+    titleP.textContent = city.name;
+
+    const coordsP = document.createElement('p');
+    coordsP.className = 'saved-city-coords';
+    coordsP.textContent = `Координати: ${Number(city.lat).toFixed(2)}, ${Number(city.lon).toFixed(2)}`;
+
+    const weatherP = document.createElement('p');
+    weatherP.className = 'saved-city-weather';
+    if (city.temperature !== null && city.temperature !== undefined) {
+      const desc = mapWeatherCode(city.weatherCode).label;
+      weatherP.textContent = `Останній прогноз: ${city.temperature}°C (${desc}), час: ${city.time || '—'}`;
+    } else {
+      weatherP.textContent = `Останній прогноз: очікує оновлення (${city.time || '—'})`;
+    }
+
+    infoWrap.append(titleP, coordsP, weatherP);
+
+    const actionsDiv = document.createElement('div');
+    actionsDiv.className = 'saved-city-actions';
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'delete-city-btn';
+    deleteBtn.textContent = 'Видалити';
+    deleteBtn.addEventListener('click', async () => {
+      try {
+        await deleteCityItem(city.id);
+        const updated = await getAllCityItems();
+        saveToLocalStorage(updated);
+        renderSavedCities(updated);
+        setStorageStatus(`Місто «${city.name}» видалено з IndexedDB.`);
+      } catch (error) {
+        console.error('Помилка видалення міста:', error);
+        setStorageStatus('Не вдалося видалити місто з локального сховища.', true);
+      }
+    });
+
+    actionsDiv.append(deleteBtn);
+    card.append(infoWrap, actionsDiv);
+    savedCitiesListEl.append(card);
+  });
+}
+
+// Завантажує та оновлює поточний прогноз для всіх збережених міст із IndexedDB через Open-Meteo
+async function syncSavedCitiesWeather() {
+  try {
+    const cities = await getAllCityItems();
+    if (!cities || cities.length === 0) return;
+
+    for (const city of cities) {
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(city.lat)}&longitude=${encodeURIComponent(city.lon)}&current=temperature_2m,weather_code&timezone=auto`;
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const json = await res.json();
+        if (json && json.current) {
+          const updatedCity = {
+            ...city,
+            temperature: json.current.temperature_2m,
+            weatherCode: json.current.weather_code,
+            time: json.current.time
+          };
+          await putCityItem(updatedCity);
+        }
+      } catch (innerErr) {
+        console.warn(`Не вдалося оновити погоду для міста ${city.name}:`, innerErr);
+      }
+    }
+
+    const refreshed = await getAllCityItems();
+    saveToLocalStorage(refreshed);
+    renderSavedCities(refreshed);
+  } catch (error) {
+    console.error('Помилка синхронізації міст з IndexedDB:', error);
+  }
+}
+
+// Ініціалізує IndexedDB, міграцію з localStorage, миттєвий рендер зі сховища та фонове оновлення API
+async function initSavedCitiesStorage() {
+  try {
+    await migrateLocalStorageToIndexedDB();
+    const storedCities = await getAllCityItems();
+    saveToLocalStorage(storedCities);
+    renderSavedCities(storedCities);
+    setStorageStatus(`Завантажено ${storedCities.length} міст(а) з IndexedDB ("cities").`);
+    await syncSavedCitiesWeather();
+  } catch (error) {
+    console.error('IndexedDB недоступна або виникла помилка відкриття:', error);
+    const fallbackCities = loadFromLocalStorage() || defaultSavedCities;
+    renderSavedCities(fallbackCities);
+    setStorageStatus(
+      'IndexedDB недоступна у цьому режимі браузера — використано резервні дані localStorage.',
+      true
+    );
+  }
 }
 
 // Керує видимістю індикатора завантаження та станом кнопки «Оновити»
@@ -248,12 +510,60 @@ async function loadData() {
       mappedCurrent.label,
       mappedCurrent.icon
     );
+
+    await syncSavedCitiesWeather();
   } catch (error) {
     console.error('Помилка завантаження погоди з Open-Meteo:', error);
     showApiError('Не вдалося отримати прогноз погоди');
   } finally {
     setLoadingState(false);
   }
+}
+
+// Обробляє форму додавання/оновлення міста в IndexedDB ("cities") через put()
+if (addCityForm) {
+  addCityForm.addEventListener('submit', async event => {
+    event.preventDefault();
+
+    const name = savedCityNameInput ? savedCityNameInput.value.trim() : '';
+    const lat = savedCityLatInput ? Number(savedCityLatInput.value) : NaN;
+    const lon = savedCityLonInput ? Number(savedCityLonInput.value) : NaN;
+
+    if (!name || Number.isNaN(lat) || Number.isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+      setStorageStatus('Вкажіть коректну назву міста та координати (lat: -90..90, lon: -180..180).', true);
+      return;
+    }
+
+    const cityObj = {
+      id: makeCityId(name, lat, lon),
+      name,
+      lat,
+      lon,
+      temperature: null,
+      weatherCode: null,
+      time: 'очікує синхронізації'
+    };
+
+    try {
+      await putCityItem(cityObj);
+      const updatedCities = await getAllCityItems();
+      saveToLocalStorage(updatedCities);
+      renderSavedCities(updatedCities);
+      setStorageStatus(`Місто «${name}» збережено в IndexedDB.`);
+      addCityForm.reset();
+      await syncSavedCitiesWeather();
+    } catch (error) {
+      console.error('Помилка збереження міста в IndexedDB:', error);
+      setStorageStatus('Не вдалося зберегти місто в IndexedDB.', true);
+    }
+  });
+}
+
+if (syncCitiesBtn) {
+  syncCitiesBtn.addEventListener('click', async () => {
+    await syncSavedCitiesWeather();
+    setStorageStatus('Прогноз для збережених міст оновлено.');
+  });
 }
 
 // Перевіряє поле tempC на подію input та задає власне повідомлення через setCustomValidity
@@ -356,6 +666,7 @@ if (refreshBtn) {
   });
 }
 
+initSavedCitiesStorage();
 loadData();
 
 // Вивід переведення початкових даних у градуси Фаренгейта для контролю в консолі

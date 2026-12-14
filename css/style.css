@@ -632,3 +632,142 @@ h1, h2, h3, p {
   color: #1b4978;
   margin-bottom: 0;
 }
+
+/* Практична робота №11: список збережених міст (IndexedDB cities) та статус сховища */
+.saved-cities-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.saved-cities-header h2 {
+  margin-bottom: 0;
+}
+
+.storage-status {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #0d3b66;
+  background-color: #eef6fd;
+  border-left: 3px solid #1d6fa5;
+  padding: 8px 12px;
+  border-radius: 6px;
+  margin-bottom: 14px;
+}
+
+.storage-status.error {
+  color: #ffffff;
+  background-color: #9e2a2b;
+  border-left-color: #ffb3b3;
+}
+
+.add-city-form {
+  background-color: #f8fbff;
+  border: 1px solid #d0e7fa;
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 16px;
+}
+
+.add-city-form h3 {
+  font-size: 1.05rem;
+  color: #0d3b66;
+  margin-bottom: 12px;
+}
+
+.city-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+@media (min-width: 600px) {
+  .city-form-grid {
+    grid-template-columns: 2fr 1fr 1fr;
+  }
+}
+
+.add-city-form button[type="submit"] {
+  padding: 9px 16px;
+  font-size: 0.95rem;
+  font-family: inherit;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: #1d6fa5;
+  border: 1px solid #1d6fa5;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.add-city-form button[type="submit"]:hover {
+  background-color: #0d3b66;
+}
+
+.saved-cities-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 600px) {
+  .saved-cities-list {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .saved-cities-list {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.saved-city-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  background-color: #f5faff;
+  border: 1px solid #d0e7fa;
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.saved-city-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0d3b66;
+  margin-bottom: 2px;
+}
+
+.saved-city-coords,
+.saved-city-weather {
+  font-size: 0.88rem;
+  color: #2b4c6f;
+  margin-bottom: 0;
+}
+
+.saved-city-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.delete-city-btn {
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  font-family: inherit;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: #9e2a2b;
+  border: 1px solid #9e2a2b;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.delete-city-btn:hover {
+  background-color: #7a1f20;
+}
