@@ -789,3 +789,71 @@ h1, h2, h3, p {
   border-radius: 14px;
   cursor: pointer;
 }
+
+/* Практична робота №13: SPA-маршрутизатор, навігаційні посилання та сторінка деталей / 404 */
+.main-nav a.spa-active {
+  border-bottom-color: #ffffff;
+  font-weight: 700;
+}
+
+.spa-view-panel {
+  border-left: 4px solid #1d6fa5;
+  background-color: #f8fbff;
+}
+
+.spa-route-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #d0e7fa;
+}
+
+.spa-route-badge {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #0d3b66;
+  background-color: #e6f2fc;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.spa-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.spa-link-btn {
+  display: inline-block;
+  padding: 6px 12px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #0d3b66;
+  background-color: #e6f2fc;
+  border: 1px solid #8ec2eb;
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.spa-link-btn:hover,
+.spa-link-btn:focus {
+  background-color: #cfe6fa;
+}
+
+.spa-detail-card {
+  background-color: #ffffff;
+  border: 1px solid #cce3f6;
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.spa-not-found {
+  background-color: #fff5f5;
+  border: 1px solid #f5c2c7;
+  border-radius: 10px;
+  padding: 16px;
+}

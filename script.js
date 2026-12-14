@@ -1,6 +1,6 @@
 // Обрано Vue 3 (глобальна CDN-збірка без збірки та Node.js): реактивність через data()/computed
 // та компоненти з props дозволяють оновлювати картки прогнозу без ручних DOM-маніпуляцій.
-console.log('script.js підключено (Vue 3 + IndexedDB + Canvas requestAnimationFrame)');
+console.log('script.js підключено (Vue 3 + IndexedDB + Canvas + Hash SPA Router)');
 
 // Ендпоінт публічного Open-Meteo API для поточної погоди в Києві (без ключа)
 const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast?latitude=50.45&longitude=30.52&current=temperature_2m,weather_code&timezone=auto';
@@ -8,6 +8,7 @@ const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast?latitude=50.45&lo
 // Ключі для localStorage та прапорця одноразової міграції в IndexedDB
 const LS_CITIES_KEY = 'weatherDashboardCities_v1';
 const LS_MIGRATED_KEY = 'weatherDashboardCitiesMigrated_v1';
+const LS_LAST_CITY_KEY = 'weatherDashboardLastCity_v1';
 
 // Параметри бази даних та об'єктного сховища IndexedDB для варіанта 1 ("cities", keyPath "id")
 const DB_NAME = 'WeatherDashboardDB';
@@ -150,7 +151,8 @@ const forecastApp = Vue.createApp({
 /* Ручну функцію renderForecast із Практикуму №7 замінено реактивним компонентом WeatherCard
    та директивою v-for у Vue 3: список перемальовується автоматично зі стану items. */
 
-// Елементи форми, кнопки, Canvas-анімації та блоку Open-Meteo і збережених міст
+// Елементи форми, кнопки, Canvas-анімації, SPA-контейнера та блоку Open-Meteo і збережених міст
+const spaRouterViewEl = document.querySelector('#spa-router-view');
 const forecastForm = document.querySelector('#forecast-form');
 const dayInput = document.querySelector('#day-input');
 const tempInput = document.querySelector('#temp-input');
@@ -175,6 +177,14 @@ const syncCitiesBtn = document.querySelector('#sync-cities-btn');
 const currentCityNameEl = document.querySelector('.current-weather .city-name');
 const currentTempMainEl = document.querySelector('.current-weather .temp-main');
 const currentWeatherDescEl = document.querySelector('.current-weather .weather-desc');
+
+// Останній обраний/завантажений стан погоди для маршруту "/"
+let latestCurrentWeather = {
+  city: 'Київ',
+  temperature: 21,
+  weatherCode: 0,
+  time: 'очікується оновлення'
+};
 
 // Стан Canvas-анімації варіанта 1 залежно від поточного weatherCode з Open-Meteo / IndexedDB
 const weatherAnimState = {
@@ -347,9 +357,22 @@ function stopWeatherAnimation() {
 }
 
 // Оновлює стан погоди для Canvas та основної картки поточного прогнозу
-function updateCurrentWeatherVisuals(cityName, tempC, weatherCode) {
+function updateCurrentWeatherVisuals(cityName, tempC, weatherCode, timeLabel = null) {
   weatherAnimState.weatherCode = Number(weatherCode);
   weatherAnimState.temperature = Number(tempC);
+
+  latestCurrentWeather = {
+    city: cityName,
+    temperature: weatherAnimState.temperature,
+    weatherCode: weatherAnimState.weatherCode,
+    time: timeLabel || latestCurrentWeather.time
+  };
+
+  try {
+    localStorage.setItem(LS_LAST_CITY_KEY, JSON.stringify(latestCurrentWeather));
+  } catch (err) {
+    console.warn('Не вдалося зберегти останнє місто в localStorage:', err);
+  }
 
   const mapped = mapWeatherCode(weatherAnimState.weatherCode);
   if (currentCityNameEl) {
@@ -510,7 +533,69 @@ function resolveWeatherIcon(description) {
   return 'assets/img/sunny.svg';
 }
 
-// Рендерить список збережених міст із IndexedDB у DOM (клік по картці перемикає Canvas-анімацію на це місто)
+// Повторно використовувана функція рендеру картки збереженого міста (з урахуванням Практикуму №7/11/13)
+function renderCityCardElement(city, options = {}) {
+  const { showDetailLink = true, onDelete = null, onSelectCanvas = null } = options;
+  const card = document.createElement('article');
+  card.className = 'saved-city-card';
+  card.dataset.cityId = city.id;
+
+  const infoWrap = document.createElement('div');
+
+  const titleP = document.createElement('p');
+  titleP.className = 'saved-city-title';
+  titleP.textContent = city.name;
+
+  const coordsP = document.createElement('p');
+  coordsP.className = 'saved-city-coords';
+  coordsP.textContent = `Координати: ${Number(city.lat).toFixed(2)}, ${Number(city.lon).toFixed(2)}`;
+
+  const weatherP = document.createElement('p');
+  weatherP.className = 'saved-city-weather';
+  if (city.temperature !== null && city.temperature !== undefined) {
+    const desc = mapWeatherCode(city.weatherCode).label;
+    weatherP.textContent = `Останній прогноз: ${city.temperature}°C (${desc}), час: ${city.time || '—'}`;
+  } else {
+    weatherP.textContent = `Останній прогноз: очікує оновлення (${city.time || '—'})`;
+  }
+
+  infoWrap.append(titleP, coordsP, weatherP);
+
+  const actionsDiv = document.createElement('div');
+  actionsDiv.className = 'saved-city-actions';
+
+  if (showDetailLink) {
+    const detailLink = document.createElement('a');
+    detailLink.href = `#/cities/${encodeURIComponent(city.id)}`;
+    detailLink.setAttribute('data-link', '');
+    detailLink.className = 'spa-link-btn';
+    detailLink.textContent = 'Деталі';
+    actionsDiv.append(detailLink);
+  }
+
+  if (onSelectCanvas) {
+    const showBtn = document.createElement('button');
+    showBtn.type = 'button';
+    showBtn.className = 'secondary-btn';
+    showBtn.textContent = 'На Canvas';
+    showBtn.addEventListener('click', () => onSelectCanvas(city));
+    actionsDiv.append(showBtn);
+  }
+
+  if (onDelete) {
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'delete-city-btn';
+    deleteBtn.textContent = 'Видалити';
+    deleteBtn.addEventListener('click', () => onDelete(city));
+    actionsDiv.append(deleteBtn);
+  }
+
+  card.append(infoWrap, actionsDiv);
+  return card;
+}
+
+// Рендерить список збережених міст із IndexedDB у DOM через повторно використовувану картку
 function renderSavedCities(cities) {
   if (!savedCitiesListEl) return;
   savedCitiesListEl.innerHTML = '';
@@ -524,63 +609,31 @@ function renderSavedCities(cities) {
   }
 
   cities.forEach(city => {
-    const card = document.createElement('article');
-    card.className = 'saved-city-card';
-
-    const infoWrap = document.createElement('div');
-
-    const titleP = document.createElement('p');
-    titleP.className = 'saved-city-title';
-    titleP.textContent = city.name;
-
-    const coordsP = document.createElement('p');
-    coordsP.className = 'saved-city-coords';
-    coordsP.textContent = `Координати: ${Number(city.lat).toFixed(2)}, ${Number(city.lon).toFixed(2)}`;
-
-    const weatherP = document.createElement('p');
-    weatherP.className = 'saved-city-weather';
-    if (city.temperature !== null && city.temperature !== undefined) {
-      const desc = mapWeatherCode(city.weatherCode).label;
-      weatherP.textContent = `Останній прогноз: ${city.temperature}°C (${desc}), час: ${city.time || '—'}`;
-    } else {
-      weatherP.textContent = `Останній прогноз: очікує оновлення (${city.time || '—'})`;
-    }
-
-    infoWrap.append(titleP, coordsP, weatherP);
-
-    const actionsDiv = document.createElement('div');
-    actionsDiv.className = 'saved-city-actions';
-
-    const showBtn = document.createElement('button');
-    showBtn.type = 'button';
-    showBtn.className = 'secondary-btn';
-    showBtn.textContent = 'Показати на Canvas';
-    showBtn.addEventListener('click', () => {
-      const code = city.weatherCode !== null && city.weatherCode !== undefined ? city.weatherCode : 0;
-      const temp = city.temperature !== null && city.temperature !== undefined ? city.temperature : 20;
-      updateCurrentWeatherVisuals(city.name, temp, code);
-      startWeatherAnimation();
-    });
-
-    const deleteBtn = document.createElement('button');
-    deleteBtn.type = 'button';
-    deleteBtn.className = 'delete-city-btn';
-    deleteBtn.textContent = 'Видалити';
-    deleteBtn.addEventListener('click', async () => {
-      try {
-        await deleteCityItem(city.id);
-        const updated = await getAllCityItems();
-        saveToLocalStorage(updated);
-        renderSavedCities(updated);
-        setStorageStatus(`Місто «${city.name}» видалено з IndexedDB.`);
-      } catch (error) {
-        console.error('Помилка видалення міста:', error);
-        setStorageStatus('Не вдалося видалити місто з локального сховища.', true);
+    const card = renderCityCardElement(city, {
+      showDetailLink: true,
+      onSelectCanvas: selectedCity => {
+        const code = selectedCity.weatherCode !== null && selectedCity.weatherCode !== undefined ? selectedCity.weatherCode : 0;
+        const temp = selectedCity.temperature !== null && selectedCity.temperature !== undefined ? selectedCity.temperature : 20;
+        updateCurrentWeatherVisuals(selectedCity.name, temp, code, selectedCity.time);
+        startWeatherAnimation();
+      },
+      onDelete: async targetCity => {
+        try {
+          await deleteCityItem(targetCity.id);
+          const updated = await getAllCityItems();
+          saveToLocalStorage(updated);
+          renderSavedCities(updated);
+          setStorageStatus(`Місто «${targetCity.name}» видалено з IndexedDB.`);
+          if (getCurrentSpaPath().startsWith('/cities')) {
+            renderRouter();
+          }
+        } catch (error) {
+          console.error('Помилка видалення міста:', error);
+          setStorageStatus('Не вдалося видалити місто з локального сховища.', true);
+        }
       }
     });
 
-    actionsDiv.append(showBtn, deleteBtn);
-    card.append(infoWrap, actionsDiv);
     savedCitiesListEl.append(card);
   });
 }
@@ -628,9 +681,12 @@ async function initSavedCitiesStorage() {
     renderSavedCities(storedCities);
     setStorageStatus(`Завантажено ${storedCities.length} міст(а) з IndexedDB ("cities").`);
     if (storedCities.length > 0 && storedCities[0].weatherCode !== null) {
-      updateCurrentWeatherVisuals(storedCities[0].name, storedCities[0].temperature, storedCities[0].weatherCode);
+      updateCurrentWeatherVisuals(storedCities[0].name, storedCities[0].temperature, storedCities[0].weatherCode, storedCities[0].time);
     }
     await syncSavedCitiesWeather();
+    if (getCurrentSpaPath().startsWith('/cities')) {
+      renderRouter();
+    }
   } catch (error) {
     console.error('IndexedDB недоступна або виникла помилка відкриття:', error);
     const fallbackCities = loadFromLocalStorage() || defaultSavedCities;
@@ -707,7 +763,7 @@ async function loadData() {
     }
 
     renderCurrentWeatherFromApi(data.current);
-    updateCurrentWeatherVisuals('Київ', data.current.temperature_2m, data.current.weather_code);
+    updateCurrentWeatherVisuals('Київ', data.current.temperature_2m, data.current.weather_code, data.current.time);
 
     const mappedCurrent = mapWeatherCode(data.current.weather_code);
     forecastApp.upsertApiTodayItem(
@@ -717,6 +773,9 @@ async function loadData() {
     );
 
     await syncSavedCitiesWeather();
+    if (getCurrentSpaPath() === '/') {
+      renderRouter();
+    }
   } catch (error) {
     console.error('Помилка завантаження погоди з Open-Meteo:', error);
     showApiError('Не вдалося отримати прогноз погоди');
@@ -724,6 +783,302 @@ async function loadData() {
     setLoadingState(false);
   }
 }
+
+// =========================================================
+// Практична робота №13: Клієнтська маршрутизація (Hash Router)
+// =========================================================
+
+// Повертає активний маршрут SPA з location.hash (наприклад, "#/cities/kyiv" -> "/cities/kyiv")
+function getCurrentSpaPath() {
+  const rawHash = location.hash || '';
+  if (!rawHash.startsWith('#/')) {
+    return '/';
+  }
+  return rawHash.slice(1) || '/';
+}
+
+// Зіставляє шлях із таблицею маршрутів і витягує параметри на кшталт :id
+function matchRoute(path) {
+  const pathParts = path.split('/').filter(Boolean);
+  for (const route of routes) {
+    const routeParts = route.path.split('/').filter(Boolean);
+    if (routeParts.length !== pathParts.length) continue;
+    const params = {};
+    const isMatch = routeParts.every((part, i) => {
+      if (part.startsWith(':')) {
+        params[part.slice(1)] = decodeURIComponent(pathParts[i]);
+        return true;
+      }
+      return part === pathParts[i];
+    });
+    if (isMatch) return { view: route.view, params };
+  }
+  return null;
+}
+
+// Допоміжна функція для шапки SPA-контейнера з швидкими переходами між маршрутами
+function createSpaHeader(routeLabel, activePath) {
+  const bar = document.createElement('div');
+  bar.className = 'spa-route-bar';
+
+  const badge = document.createElement('span');
+  badge.className = 'spa-route-badge';
+  badge.textContent = `Маршрут SPA: ${activePath} (${routeLabel})`;
+
+  const navWrap = document.createElement('div');
+  navWrap.className = 'spa-quick-links';
+
+  const links = [
+    { href: '#/', label: 'Головна (/)' },
+    { href: '#/cities', label: 'Міста (/cities)' },
+    { href: '#/cities/kyiv', label: 'Київ (/cities/kyiv)' },
+    { href: '#/cities/lviv', label: 'Львів (/cities/lviv)' }
+  ];
+
+  links.forEach(item => {
+    const a = document.createElement('a');
+    a.href = item.href;
+    a.setAttribute('data-link', '');
+    a.className = 'spa-link-btn';
+    a.textContent = item.label;
+    navWrap.append(a);
+  });
+
+  bar.append(badge, navWrap);
+  return bar;
+}
+
+// View "/" — поточний прогноз для останнього обраного міста (дані з fetch / localStorage / поточного стану)
+async function renderHome(container) {
+  container.innerHTML = '';
+  container.append(createSpaHeader('Поточний прогноз', '/'));
+
+  let state = latestCurrentWeather;
+  try {
+    const savedLast = localStorage.getItem(LS_LAST_CITY_KEY);
+    if (savedLast) {
+      const parsed = JSON.parse(savedLast);
+      if (parsed && parsed.city) state = parsed;
+    }
+  } catch (_) {}
+
+  const mapped = mapWeatherCode(state.weatherCode);
+  const box = document.createElement('div');
+  box.className = 'spa-detail-card';
+
+  const h2 = document.createElement('h2');
+  h2.textContent = `Поточний прогноз: ${state.city}`;
+
+  const tempP = document.createElement('p');
+  tempP.className = 'temp-main';
+  tempP.style.color = '#0d3b66';
+  const sign = Number(state.temperature) > 0 ? '+' : '';
+  tempP.textContent = `${sign}${state.temperature}°C`;
+
+  const descP = document.createElement('p');
+  descP.textContent = `Стан: ${mapped.label} (код WMO ${state.weatherCode}), оновлено: ${state.time || '—'}`;
+
+  box.append(h2, tempP, descP);
+  container.append(box);
+}
+
+// View "/cities" — список збережених міст зі сховища "cities" (IndexedDB / localStorage)
+async function renderCitiesList(container) {
+  container.innerHTML = '';
+  container.append(createSpaHeader('Збережені міста', '/cities'));
+
+  const heading = document.createElement('h2');
+  heading.textContent = 'Збережені міста (сховище "cities")';
+  container.append(heading);
+
+  let cities = [];
+  try {
+    cities = await getAllCityItems();
+  } catch (_) {
+    cities = loadFromLocalStorage() || defaultSavedCities;
+  }
+
+  if (!cities || cities.length === 0) {
+    const emptyMsg = document.createElement('p');
+    emptyMsg.textContent = 'У сховищі "cities" поки немає збережених міст.';
+    container.append(emptyMsg);
+    return;
+  }
+
+  const listGrid = document.createElement('div');
+  listGrid.className = 'saved-cities-list';
+
+  cities.forEach(city => {
+    const card = renderCityCardElement(city, {
+      showDetailLink: true,
+      onSelectCanvas: selected => {
+        const code = selected.weatherCode !== null && selected.weatherCode !== undefined ? selected.weatherCode : 0;
+        const temp = selected.temperature !== null && selected.temperature !== undefined ? selected.temperature : 20;
+        updateCurrentWeatherVisuals(selected.name, temp, code, selected.time);
+        startWeatherAnimation();
+        navigateTo('#/');
+      }
+    });
+    listGrid.append(card);
+  });
+
+  container.append(listGrid);
+}
+
+// View "/cities/:id" — прогноз для конкретного збереженого міста за його координатами з IndexedDB
+async function renderCityDetail(container, params) {
+  const cityId = params.id;
+  container.innerHTML = '';
+  container.append(createSpaHeader(`Деталі міста (${cityId})`, `/cities/${cityId}`));
+
+  let cities = [];
+  try {
+    cities = await getAllCityItems();
+  } catch (_) {
+    cities = loadFromLocalStorage() || defaultSavedCities;
+  }
+
+  const city = (cities || []).find(item => String(item.id) === String(cityId));
+  if (!city) {
+    const notFound = document.createElement('div');
+    notFound.className = 'spa-not-found';
+    notFound.innerHTML = `<h2>Місто з ідентифікатором «${cityId}» не знайдено</h2><p>Перейдіть до списку збережених міст або на головну сторінку.</p>`;
+    const backLink = document.createElement('a');
+    backLink.href = '#/cities';
+    backLink.setAttribute('data-link', '');
+    backLink.className = 'spa-link-btn';
+    backLink.textContent = 'До списку міст';
+    notFound.append(backLink);
+    container.append(notFound);
+    return;
+  }
+
+  const detailCard = document.createElement('div');
+  detailCard.className = 'spa-detail-card';
+
+  const h2 = document.createElement('h2');
+  h2.textContent = `${city.name} (ID: ${city.id})`;
+
+  const coordsP = document.createElement('p');
+  coordsP.textContent = `Координати: широта ${Number(city.lat).toFixed(2)}, довгота ${Number(city.lon).toFixed(2)}`;
+
+  const statusP = document.createElement('p');
+  statusP.textContent = 'Завантаження актуального прогнозу за координатами...';
+
+  detailCard.append(h2, coordsP, statusP);
+  container.append(detailCard);
+
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(city.lat)}&longitude=${encodeURIComponent(city.lon)}&current=temperature_2m,weather_code&timezone=auto`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (data && data.current) {
+      const temp = data.current.temperature_2m;
+      const code = data.current.weather_code;
+      const time = data.current.time;
+      const mapped = mapWeatherCode(code);
+
+      statusP.textContent = `Актуальний прогноз: ${temp}°C (${mapped.label}, код ${code}), час: ${time}`;
+      updateCurrentWeatherVisuals(city.name, temp, code, time);
+      startWeatherAnimation();
+
+      const updatedCity = { ...city, temperature: temp, weatherCode: code, time };
+      await putCityItem(updatedCity);
+      const refreshed = await getAllCityItems();
+      saveToLocalStorage(refreshed);
+      renderSavedCities(refreshed);
+    }
+  } catch (err) {
+    console.warn('Помилка завантаження прогнозу для міста:', err);
+    if (city.temperature !== null && city.temperature !== undefined) {
+      const mapped = mapWeatherCode(city.weatherCode);
+      statusP.textContent = `Офлайн/кеш: ${city.temperature}°C (${mapped.label}), час: ${city.time || '—'}`;
+    } else {
+      statusP.textContent = 'Не вдалося отримати актуальний прогноз за координатами.';
+    }
+  }
+}
+
+// View 404 — сторінка «Не знайдено» з посиланням на головну
+async function renderNotFound(container, path) {
+  container.innerHTML = '';
+  container.append(createSpaHeader('404 — Не знайдено', path));
+
+  const box = document.createElement('div');
+  box.className = 'spa-not-found';
+
+  const h2 = document.createElement('h2');
+  h2.textContent = 'Сторінку не знайдено (404)';
+
+  const p = document.createElement('p');
+  p.textContent = `Маршрут «${path}» відсутній у таблиці маршрутів застосунку.`;
+
+  const homeLink = document.createElement('a');
+  homeLink.href = '#/';
+  homeLink.setAttribute('data-link', '');
+  homeLink.className = 'spa-link-btn';
+  homeLink.textContent = 'Повернутися на головну';
+
+  box.append(h2, p, homeLink);
+  container.append(box);
+}
+
+// Таблиця маршрутів варіанта 1 ("Погодний дашборд"): головна, список міст та деталі міста за :id
+const routes = [
+  { path: '/', view: renderHome },
+  { path: '/cities', view: renderCitiesList },
+  { path: '/cities/:id', view: renderCityDetail }
+];
+
+// Підсвічує активне посилання у головному меню відповідно до поточного шляху SPA
+function updateActiveNavLinks(activePath) {
+  const navLinks = document.querySelectorAll('.main-nav a[data-link]');
+  navLinks.forEach(link => {
+    const href = link.getAttribute('href') || '';
+    const linkPath = href.startsWith('#') ? href.slice(1) : href;
+    const isActive =
+      (linkPath === '/' && activePath === '/') ||
+      (linkPath === '/cities' && activePath === '/cities') ||
+      (linkPath.startsWith('/cities/') && activePath.startsWith('/cities/'));
+    link.classList.toggle('spa-active', isActive);
+  });
+}
+
+// Перемикає хеш-маршрут SPA
+function navigateTo(hashHref) {
+  if (location.hash === hashHref) {
+    renderRouter();
+  } else {
+    location.hash = hashHref;
+  }
+}
+
+// Головна функція рендеру поточного SPA-маршруту в контейнер #spa-router-view
+async function renderRouter() {
+  if (!spaRouterViewEl) return;
+  const path = getCurrentSpaPath();
+  updateActiveNavLinks(path);
+  const matched = matchRoute(path);
+  if (matched) {
+    await matched.view(spaRouterViewEl, matched.params);
+  } else {
+    await renderNotFound(spaRouterViewEl, path);
+  }
+}
+
+// Перехоплення кліків по посиланнях з атрибутом data-link для клієнтської навігації
+document.addEventListener('click', event => {
+  const link = event.target.closest('a[data-link]');
+  if (!link) return;
+  const href = link.getAttribute('href');
+  if (!href || !href.startsWith('#/')) return;
+  event.preventDefault();
+  navigateTo(href);
+});
+
+window.addEventListener('hashchange', renderRouter);
+window.addEventListener('DOMContentLoaded', renderRouter);
 
 // Обробляє форму додавання/оновлення міста в IndexedDB ("cities") через put()
 if (addCityForm) {
@@ -757,6 +1112,9 @@ if (addCityForm) {
       setStorageStatus(`Місто «${name}» збережено в IndexedDB.`);
       addCityForm.reset();
       await syncSavedCitiesWeather();
+      if (getCurrentSpaPath().startsWith('/cities')) {
+        renderRouter();
+      }
     } catch (error) {
       console.error('Помилка збереження міста в IndexedDB:', error);
       setStorageStatus('Не вдалося зберегти місто в IndexedDB.', true);
@@ -768,6 +1126,9 @@ if (syncCitiesBtn) {
   syncCitiesBtn.addEventListener('click', async () => {
     await syncSavedCitiesWeather();
     setStorageStatus('Прогноз для збережених міст оновлено.');
+    if (getCurrentSpaPath().startsWith('/cities')) {
+      renderRouter();
+    }
   });
 }
 
@@ -907,6 +1268,7 @@ window.addEventListener('beforeunload', () => {
 startWeatherAnimation();
 initSavedCitiesStorage();
 loadData();
+renderRouter();
 
 // Вивід переведення початкових даних у градуси Фаренгейта для контролю в консолі
 for (const item of initialForecast) {

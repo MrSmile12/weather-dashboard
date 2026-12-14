@@ -12,13 +12,17 @@
   <header class="site-header">
     <h1>Погодний дашборд</h1>
     <nav class="main-nav" aria-label="Основна навігація">
-      <a href="#current">Поточна погода</a>
-      <a href="#forecast">Прогноз</a>
-      <a href="#clothing-tip">Порада</a>
+      <a href="#/" data-link>Головна</a>
+      <a href="#/cities" data-link>Збережені міста</a>
+      <a href="#/cities/kyiv" data-link>Деталі: Київ</a>
+      <a href="#forecast" class="anchor-link">Прогноз</a>
+      <a href="#clothing-tip" class="anchor-link">Порада</a>
     </nav>
   </header>
 
-  <main class="container">
+  <main id="app" class="container">
+    <section id="spa-router-view" class="panel spa-view-panel" aria-live="polite"></section>
+
     <section id="city-search" class="panel search-panel">
       <h2>Вибір міста</h2>
       <form class="search-form" action="#" method="get">
