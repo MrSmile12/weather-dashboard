@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Погодний дашборд</title>
   <link rel="stylesheet" href="css/style.css">
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
   <script src="script.js" defer></script>
 </head>
 <body>
@@ -92,13 +93,15 @@
 
       <p id="avg-temp" class="avg-temp">Середня температура за період: завантажується...</p>
 
-      <div id="forecast-cards" class="cards">
-        <article class="card forecast-card temp-warm">
-          <h3>Приклад дня</h3>
-          <img class="weather-icon" src="assets/img/partly-cloudy.svg" alt="Приклад погоди">
-          <p class="forecast-temp">+19&deg;C</p>
-          <p class="forecast-desc">Мінлива хмарність</p>
-        </article>
+      <div id="vue-forecast-app">
+        <weather-card
+          v-for="item in items"
+          :key="item.id"
+          :day="item.day"
+          :temp-c="item.tempC"
+          :description="item.description"
+          :icon="item.icon"
+        ></weather-card>
       </div>
     </section>
   </main>

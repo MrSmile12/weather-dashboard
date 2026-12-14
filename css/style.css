@@ -600,3 +600,35 @@ h1, h2, h3, p {
 .api-current-summary p:last-child {
   margin-bottom: 0;
 }
+
+/* Практична робота №10: контейнер компонентного списку Vue та підказка перемикання °F */
+#vue-forecast-app {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 600px) {
+  #vue-forecast-app {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (min-width: 1024px) {
+  #vue-forecast-app {
+    grid-template-columns: repeat(7, 1fr);
+    gap: 12px;
+  }
+}
+
+.forecast-card {
+  cursor: pointer;
+}
+
+.temp-fahrenheit {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #1b4978;
+  margin-bottom: 0;
+}

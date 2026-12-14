@@ -1,5 +1,6 @@
-// Перевірка підключення зовнішнього скрипта до сторінки
-console.log('script.js підключено');
+// Обрано Vue 3 (глобальна CDN-збірка без збірки та Node.js): реактивність через data()/computed
+// та компоненти з props дозволяють оновлювати картки прогнозу без ручних DOM-маніпуляцій.
+console.log('script.js підключено (Vue 3)');
 
 // Ендпоінт публічного Open-Meteo API для поточної погоди в Києві (без ключа)
 const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast?latitude=50.45&longitude=30.52&current=temperature_2m,weather_code&timezone=auto';
@@ -25,21 +26,116 @@ const WEATHER_CODE_MAP = {
   95: { label: 'Гроза', icon: 'assets/img/rain.svg' }
 };
 
-// Дані варіанта 1: масив об'єктів прогнозу на 7 днів із температурою та описом
-const weeklyForecast = [
-  { day: 'Пт', tempC: 19, description: 'Мінлива хмарність', icon: 'assets/img/partly-cloudy.svg' },
-  { day: 'Сб', tempC: 18, description: 'Хмарно', icon: 'assets/img/cloudy.svg' },
-  { day: 'Нд', tempC: -2, description: 'Мороз та короткочасний дощ', icon: 'assets/img/rain.svg' },
-  { day: 'Пн', tempC: 20, description: 'Сонячно', icon: 'assets/img/sunny.svg' },
-  { day: 'Вт', tempC: 22, description: 'Ясно', icon: 'assets/img/sunny.svg' },
-  { day: 'Ср', tempC: 20, description: 'Невелика хмарність', icon: 'assets/img/partly-cloudy.svg' },
-  { day: 'Чт', tempC: -1, description: 'Легкий мороз, сонячно', icon: 'assets/img/sunny.svg' }
+// Початковий масив об'єктів прогнозу варіанта 1 з унікальним id для :key у Vue
+const initialForecast = [
+  { id: 1, day: 'Пт', tempC: 19, description: 'Мінлива хмарність', icon: 'assets/img/partly-cloudy.svg' },
+  { id: 2, day: 'Сб', tempC: 18, description: 'Хмарно', icon: 'assets/img/cloudy.svg' },
+  { id: 3, day: 'Нд', tempC: -2, description: 'Мороз та короткочасний дощ', icon: 'assets/img/rain.svg' },
+  { id: 4, day: 'Пн', tempC: 20, description: 'Сонячно', icon: 'assets/img/sunny.svg' },
+  { id: 5, day: 'Вт', tempC: 22, description: 'Ясно', icon: 'assets/img/sunny.svg' },
+  { id: 6, day: 'Ср', tempC: 20, description: 'Невелика хмарність', icon: 'assets/img/partly-cloudy.svg' },
+  { id: 7, day: 'Чт', tempC: -1, description: 'Легкий мороз, сонячно', icon: 'assets/img/sunny.svg' }
 ];
 
-// Вибираємо контейнер прогнозу, підсумок та елементи форми, кнопки і блоку API
-const forecastSection = document.querySelector('#forecast');
-const cardsContainer = document.querySelector('#forecast-cards');
-const avgTempEl = document.querySelector('#avg-temp');
+// Компонент картки дня прогнозу: отримує дані через props та перемикає локальний стан showFahrenheit
+const WeatherCard = {
+  props: {
+    day: { type: String, required: true },
+    tempC: { type: Number, required: true },
+    description: { type: String, required: true },
+    icon: { type: String, default: 'assets/img/sunny.svg' }
+  },
+  data() {
+    return {
+      showFahrenheit: false
+    };
+  },
+  computed: {
+    tempFahrenheit() {
+      const value = (this.tempC * 9) / 5 + 32;
+      return Number.isInteger(value) ? String(value) : value.toFixed(1);
+    },
+    isCold() {
+      return this.tempC < 0;
+    },
+    cardClasses() {
+      return {
+        card: true,
+        'forecast-card': true,
+        cold: this.isCold
+      };
+    }
+  },
+  template: `
+    <article :class="cardClasses" @click="showFahrenheit = !showFahrenheit" title="Клікніть, щоб перемкнути °F">
+      <h3>{{ day }}</h3>
+      <img class="weather-icon" :src="icon" :alt="day + ': ' + description" />
+      <p class="forecast-temp">{{ tempC }}&deg;C</p>
+      <p v-if="showFahrenheit" class="temp-fahrenheit">{{ tempFahrenheit }}&deg;F</p>
+      <p class="forecast-desc">{{ description }}</p>
+    </article>
+  `
+};
+
+// Реактивний кореневий застосунок Vue 3 для списку карток прогнозу
+const forecastApp = Vue.createApp({
+  components: {
+    WeatherCard
+  },
+  data() {
+    return {
+      items: initialForecast.map(entry => ({ ...entry })),
+      nextId: initialForecast.length + 1
+    };
+  },
+  methods: {
+    addForecastItem(day, tempC, description, icon) {
+      this.items.push({
+        id: this.nextId++,
+        day,
+        tempC,
+        description,
+        icon
+      });
+      this.updateAverageTempSummary();
+    },
+    upsertApiTodayItem(tempC, description, icon) {
+      const existingIndex = this.items.findIndex(item => item.day === 'Сьогодні (API)');
+      const apiItem = {
+        id: existingIndex !== -1 ? this.items[existingIndex].id : this.nextId++,
+        day: 'Сьогодні (API)',
+        tempC,
+        description,
+        icon
+      };
+      if (existingIndex !== -1) {
+        this.items[existingIndex] = apiItem;
+      } else {
+        this.items.unshift(apiItem);
+      }
+      this.updateAverageTempSummary();
+    },
+    updateAverageTempSummary() {
+      const avgTempEl = document.querySelector('#avg-temp');
+      if (!avgTempEl) return;
+      if (this.items.length === 0) {
+        avgTempEl.textContent = 'Середня температура за період: 0.0°C';
+        return;
+      }
+      const sum = this.items.reduce((acc, item) => acc + item.tempC, 0);
+      const avg = (sum / this.items.length).toFixed(1);
+      avgTempEl.textContent = `Середня температура за період: ${avg}°C`;
+    }
+  },
+  mounted() {
+    this.updateAverageTempSummary();
+  }
+}).mount('#vue-forecast-app');
+
+/* Ручну функцію renderForecast із Практикуму №7 замінено реактивним компонентом WeatherCard
+   та директивою v-for у Vue 3: список перемальовується автоматично зі стану items. */
+
+// Елементи форми, кнопки та блоку Open-Meteo
 const forecastForm = document.querySelector('#forecast-form');
 const dayInput = document.querySelector('#day-input');
 const tempInput = document.querySelector('#temp-input');
@@ -53,14 +149,8 @@ const loadingStatusEl = document.querySelector('#loading-status');
 const apiErrorBannerEl = document.querySelector('#api-error-banner');
 const apiCurrentSummaryEl = document.querySelector('#api-current-summary');
 
-// Видаляємо статичну картку-заглушку з HTML, щоб згенерувати список динамічно
-const staticPlaceholderCard = cardsContainer.querySelector('.card');
-if (staticPlaceholderCard) {
-  staticPlaceholderCard.remove();
-}
-
 // Стрілкова функція переведення температури з градусів Цельсія у градуси Фаренгейта
-const toFahrenheit = c => c * 9 / 5 + 32;
+const toFahrenheit = c => (c * 9) / 5 + 32;
 
 // Стрілкова функція повертає коротку текстову оцінку температури
 const describeTemp = temp => (temp < 0 ? 'морозно' : temp < 15 ? 'прохолодно' : 'тепло');
@@ -74,7 +164,7 @@ function mapWeatherCode(code) {
 }
 
 // Підбирає іконку залежно від температури та опису погоди
-function resolveWeatherIcon(tempC, description) {
+function resolveWeatherIcon(description) {
   const text = description.toLowerCase();
   if (text.includes('дощ') || text.includes('мряк') || text.includes('гроз')) {
     return 'assets/img/rain.svg';
@@ -133,52 +223,6 @@ function renderCurrentWeatherFromApi(currentData) {
   apiCurrentSummaryEl.append(titleP, timeP);
 }
 
-// Будує картки прогнозу з масиву в DOM та оновлює підсумкову середню температуру в p#avg-temp
-function renderForecast(forecastList) {
-  cardsContainer.innerHTML = '';
-
-  let sumTemp = 0;
-  let frostDaysCount = 0;
-
-  forecastList.forEach(item => {
-    sumTemp += item.tempC;
-
-    const card = document.createElement('article');
-    card.classList.add('card', 'forecast-card');
-    card.dataset.day = item.day;
-    card.dataset.tempC = String(item.tempC);
-
-    if (item.tempC < 0) {
-      card.classList.add('cold');
-      frostDaysCount++;
-    }
-
-    const dayHeading = document.createElement('h3');
-    dayHeading.textContent = item.day;
-
-    const iconImg = document.createElement('img');
-    iconImg.classList.add('weather-icon');
-    iconImg.src = item.icon || resolveWeatherIcon(item.tempC, item.description);
-    iconImg.setAttribute('alt', `${item.day}: ${item.description}`);
-
-    const tempP = document.createElement('p');
-    tempP.classList.add('forecast-temp');
-    tempP.textContent = `${item.tempC}°C`;
-
-    const descP = document.createElement('p');
-    descP.classList.add('forecast-desc');
-    descP.textContent = item.description;
-
-    card.append(dayHeading, iconImg, tempP, descP);
-    cardsContainer.append(card);
-  });
-
-  const avgTemp = forecastList.length > 0 ? (sumTemp / forecastList.length).toFixed(1) : '0.0';
-  if (avgTempEl) {
-    avgTempEl.textContent = `Середня температура за період: ${avgTemp}°C`;
-  }
-}
-
 // Завантажує поточні дані погоди з Open-Meteo API (https://open-meteo.com/) через async/await і fetch
 async function loadData() {
   setLoadingState(true);
@@ -198,23 +242,12 @@ async function loadData() {
     }
 
     renderCurrentWeatherFromApi(data.current);
-
     const mappedCurrent = mapWeatherCode(data.current.weather_code);
-    const todayEntry = {
-      day: 'Сьогодні (API)',
-      tempC: Number(data.current.temperature_2m),
-      description: mappedCurrent.label,
-      icon: mappedCurrent.icon
-    };
-
-    const existingApiIndex = weeklyForecast.findIndex(entry => entry.day === 'Сьогодні (API)');
-    if (existingApiIndex !== -1) {
-      weeklyForecast[existingApiIndex] = todayEntry;
-    } else {
-      weeklyForecast.unshift(todayEntry);
-    }
-
-    renderForecast(weeklyForecast);
+    forecastApp.upsertApiTodayItem(
+      Number(data.current.temperature_2m),
+      mappedCurrent.label,
+      mappedCurrent.icon
+    );
   } catch (error) {
     console.error('Помилка завантаження погоди з Open-Meteo:', error);
     showApiError('Не вдалося отримати прогноз погоди');
@@ -258,21 +291,19 @@ function validateDayInput() {
   return true;
 }
 
-// Обробляє подію input для поля tempC у реальному часі
 if (tempInput) {
   tempInput.addEventListener('input', () => {
     validateTempInput();
   });
 }
 
-// Очищає помилку назви дня під час введення
 if (dayInput) {
   dayInput.addEventListener('input', () => {
     validateDayInput();
   });
 }
 
-// Обробляє надсилання форми без перезавантаження сторінки, додає запис і перемальовує список
+// Обробляє надсилання форми та додає новий день у реактивний стан Vue без ручного рендеру карток
 if (forecastForm) {
   forecastForm.addEventListener('submit', event => {
     event.preventDefault();
@@ -290,15 +321,7 @@ if (forecastForm) {
       ? descInput.value.trim()
       : describeTemp(tempC);
 
-    const newEntry = {
-      day,
-      tempC,
-      description,
-      icon: resolveWeatherIcon(tempC, description)
-    };
-
-    weeklyForecast.push(newEntry);
-    renderForecast(weeklyForecast);
+    forecastApp.addForecastItem(day, tempC, description, resolveWeatherIcon(description));
     console.log(`Додано до прогнозу: ${day}, ${tempC}°C (${toFahrenheit(tempC)}°F)`);
 
     forecastForm.reset();
@@ -307,16 +330,16 @@ if (forecastForm) {
   });
 }
 
-// Знаходить день із максимальною tempC та виводить його в окремий елемент за кліком на кнопку
+// Знаходить день із максимальною tempC серед реактивного списку Vue за кліком на кнопку
 if (hottestDayBtn && hottestDayOutput) {
   hottestDayBtn.addEventListener('click', () => {
-    if (weeklyForecast.length === 0) {
+    if (forecastApp.items.length === 0) {
       hottestDayOutput.textContent = 'Найтепліший день: немає даних у прогнозі.';
       return;
     }
 
-    let hottest = weeklyForecast[0];
-    for (const item of weeklyForecast) {
+    let hottest = forecastApp.items[0];
+    for (const item of forecastApp.items) {
       if (item.tempC > hottest.tempC) {
         hottest = item;
       }
@@ -327,18 +350,16 @@ if (hottestDayBtn && hottestDayOutput) {
   });
 }
 
-// Повторний виклик loadData() за кліком на кнопку «Оновити»
 if (refreshBtn) {
   refreshBtn.addEventListener('click', () => {
     loadData();
   });
 }
 
-renderForecast(weeklyForecast);
 loadData();
 
-// Застосовуємо стрілкову функцію toFahrenheit до кожного дня та виводимо у консоль
-for (const item of weeklyForecast) {
+// Вивід переведення початкових даних у градуси Фаренгейта для контролю в консолі
+for (const item of initialForecast) {
   const tempF = toFahrenheit(item.tempC);
   console.log(`${item.day}: ${item.tempC}°C = ${tempF}°F (${describeTemp(item.tempC)})`);
 }
