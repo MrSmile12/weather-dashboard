@@ -203,6 +203,23 @@ const currentCityNameEl = document.querySelector('.current-weather .city-name');
 const currentTempMainEl = document.querySelector('.current-weather .temp-main');
 const currentWeatherDescEl = document.querySelector('.current-weather .weather-desc');
 
+
+// =========================================================
+// Практична робота №15: Захист від XSS, аудит сховища та HTTPS
+// =========================================================
+
+// Екранує спеціальні HTML-символи перед підстановкою в розмітку
+function escapeHtml(str) {
+  const map = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  };
+  return String(str ?? '').replace(/[&<>"']/g, ch => map[ch]);
+}
+
 // Останній обраний/завантажений стан погоди для маршруту "/"
 let latestCurrentWeather = {
   city: 'Київ',
@@ -985,7 +1002,7 @@ async function renderCityDetail(container, params) {
   if (!city) {
     const notFound = document.createElement('div');
     notFound.className = 'spa-not-found';
-    notFound.innerHTML = `<h2>Місто з ідентифікатором «${cityId}» не знайдено</h2><p>Перейдіть до списку збережених міст або на головну сторінку.</p>`;
+    notFound.innerHTML = `<h2>Місто з ідентифікатором «${escapeHtml(cityId)}» не знайдено</h2><p>Перейдіть до списку збережених міст або на головну сторінку.</p>`;
     const backLink = document.createElement('a');
     backLink.href = '#/cities';
     backLink.setAttribute('data-link', '');
