@@ -1,6 +1,30 @@
 // Перевірка підключення зовнішнього скрипта до сторінки
 console.log('script.js підключено');
 
+// Ендпоінт публічного Open-Meteo API для поточної погоди в Києві (без ключа)
+const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast?latitude=50.45&longitude=30.52&current=temperature_2m,weather_code&timezone=auto';
+
+// Словник перетворення WMO weather_code з Open-Meteo у текстовий опис та іконку
+const WEATHER_CODE_MAP = {
+  0: { label: 'Ясно', icon: 'assets/img/sunny.svg' },
+  1: { label: 'Переважно ясно', icon: 'assets/img/partly-cloudy.svg' },
+  2: { label: 'Мінлива хмарність', icon: 'assets/img/partly-cloudy.svg' },
+  3: { label: 'Хмарно', icon: 'assets/img/cloudy.svg' },
+  45: { label: 'Туман', icon: 'assets/img/cloudy.svg' },
+  48: { label: 'Паморозь / туман', icon: 'assets/img/cloudy.svg' },
+  51: { label: 'Легка мряка', icon: 'assets/img/rain.svg' },
+  53: { label: 'Помірна мряка', icon: 'assets/img/rain.svg' },
+  55: { label: 'Сильна мряка', icon: 'assets/img/rain.svg' },
+  61: { label: 'Невеликий дощ', icon: 'assets/img/rain.svg' },
+  63: { label: 'Помірний дощ', icon: 'assets/img/rain.svg' },
+  65: { label: 'Сильний дощ', icon: 'assets/img/rain.svg' },
+  71: { label: 'Невеликий сніг', icon: 'assets/img/cloudy.svg' },
+  73: { label: 'Помірний сніг', icon: 'assets/img/cloudy.svg' },
+  75: { label: 'Сильний сніг', icon: 'assets/img/cloudy.svg' },
+  80: { label: 'Зливовий дощ', icon: 'assets/img/rain.svg' },
+  95: { label: 'Гроза', icon: 'assets/img/rain.svg' }
+};
+
 // Дані варіанта 1: масив об'єктів прогнозу на 7 днів із температурою та описом
 const weeklyForecast = [
   { day: 'Пт', tempC: 19, description: 'Мінлива хмарність', icon: 'assets/img/partly-cloudy.svg' },
@@ -12,7 +36,7 @@ const weeklyForecast = [
   { day: 'Чт', tempC: -1, description: 'Легкий мороз, сонячно', icon: 'assets/img/sunny.svg' }
 ];
 
-// Вибираємо контейнер прогнозу, підсумок та елементи форми і кнопки варіанта 1
+// Вибираємо контейнер прогнозу, підсумок та елементи форми, кнопки і блоку API
 const forecastSection = document.querySelector('#forecast');
 const cardsContainer = document.querySelector('#forecast-cards');
 const avgTempEl = document.querySelector('#avg-temp');
@@ -24,6 +48,10 @@ const dayErrorEl = document.querySelector('#day-error');
 const tempErrorEl = document.querySelector('#temp-error');
 const hottestDayBtn = document.querySelector('#hottest-day-btn');
 const hottestDayOutput = document.querySelector('#hottest-day-output');
+const refreshBtn = document.querySelector('#refresh-weather-btn');
+const loadingStatusEl = document.querySelector('#loading-status');
+const apiErrorBannerEl = document.querySelector('#api-error-banner');
+const apiCurrentSummaryEl = document.querySelector('#api-current-summary');
 
 // Видаляємо статичну картку-заглушку з HTML, щоб згенерувати список динамічно
 const staticPlaceholderCard = cardsContainer.querySelector('.card');
@@ -37,21 +65,72 @@ const toFahrenheit = c => c * 9 / 5 + 32;
 // Стрілкова функція повертає коротку текстову оцінку температури
 const describeTemp = temp => (temp < 0 ? 'морозно' : temp < 15 ? 'прохолодно' : 'тепло');
 
+// Перетворює числовий weather_code з Open-Meteo на текстовий опис та шлях до іконки
+function mapWeatherCode(code) {
+  if (Object.prototype.hasOwnProperty.call(WEATHER_CODE_MAP, code)) {
+    return WEATHER_CODE_MAP[code];
+  }
+  return { label: `Погодний код ${code}`, icon: 'assets/img/partly-cloudy.svg' };
+}
+
 // Підбирає іконку залежно від температури та опису погоди
 function resolveWeatherIcon(tempC, description) {
   const text = description.toLowerCase();
-  if (text.includes('дощ')) {
+  if (text.includes('дощ') || text.includes('мряк') || text.includes('гроз')) {
     return 'assets/img/rain.svg';
   }
-  if (text.includes('хмар')) {
-    return text.includes('мінлива') || text.includes('невелика')
+  if (text.includes('хмар') || text.includes('туман') || text.includes('сніг')) {
+    return text.includes('мінлива') || text.includes('невелика') || text.includes('переважно')
       ? 'assets/img/partly-cloudy.svg'
       : 'assets/img/cloudy.svg';
   }
-  if (tempC <= 0) {
-    return 'assets/img/sunny.svg';
-  }
   return 'assets/img/sunny.svg';
+}
+
+// Керує видимістю індикатора завантаження та станом кнопки «Оновити»
+function setLoadingState(isLoading) {
+  if (loadingStatusEl) {
+    loadingStatusEl.hidden = !isLoading;
+  }
+  if (refreshBtn) {
+    refreshBtn.disabled = isLoading;
+  }
+}
+
+// Відображає зрозуміле повідомлення про помилку користувачу у відповідному елементі
+function showApiError(message) {
+  if (apiErrorBannerEl) {
+    apiErrorBannerEl.textContent = message;
+    apiErrorBannerEl.hidden = false;
+  }
+}
+
+// Ховає банер помилки перед новим запитом
+function clearApiError() {
+  if (apiErrorBannerEl) {
+    apiErrorBannerEl.textContent = '';
+    apiErrorBannerEl.hidden = true;
+  }
+}
+
+// Виводить актуальні значення current.temperature_2m, current.weather_code та current.time з Open-Meteo
+function renderCurrentWeatherFromApi(currentData) {
+  if (!currentData || !apiCurrentSummaryEl) return;
+
+  const tempValue = currentData.temperature_2m;
+  const codeValue = currentData.weather_code;
+  const timeValue = currentData.time;
+  const mapped = mapWeatherCode(codeValue);
+
+  apiCurrentSummaryEl.innerHTML = '';
+
+  const titleP = document.createElement('p');
+  titleP.textContent = `Open-Meteo (Київ): ${tempValue}°C (${mapped.label}, код ${codeValue})`;
+
+  const timeP = document.createElement('p');
+  timeP.textContent = `Час оновлення: ${timeValue}`;
+
+  apiCurrentSummaryEl.append(titleP, timeP);
 }
 
 // Будує картки прогнозу з масиву в DOM та оновлює підсумкову середню температуру в p#avg-temp
@@ -97,6 +176,50 @@ function renderForecast(forecastList) {
   const avgTemp = forecastList.length > 0 ? (sumTemp / forecastList.length).toFixed(1) : '0.0';
   if (avgTempEl) {
     avgTempEl.textContent = `Середня температура за період: ${avgTemp}°C`;
+  }
+}
+
+// Завантажує поточні дані погоди з Open-Meteo API (https://open-meteo.com/) через async/await і fetch
+async function loadData() {
+  setLoadingState(true);
+  clearApiError();
+
+  try {
+    const response = await fetch(OPEN_METEO_URL);
+    if (!response.ok) {
+      throw new Error(`Помилка HTTP ${response.status} під час запиту до Open-Meteo`);
+    }
+
+    const data = await response.json();
+    console.log('Відповідь Open-Meteo API:', data);
+
+    if (!data || !data.current) {
+      throw new Error('Некоректна структура відповіді Open-Meteo: відсутнє поле current');
+    }
+
+    renderCurrentWeatherFromApi(data.current);
+
+    const mappedCurrent = mapWeatherCode(data.current.weather_code);
+    const todayEntry = {
+      day: 'Сьогодні (API)',
+      tempC: Number(data.current.temperature_2m),
+      description: mappedCurrent.label,
+      icon: mappedCurrent.icon
+    };
+
+    const existingApiIndex = weeklyForecast.findIndex(entry => entry.day === 'Сьогодні (API)');
+    if (existingApiIndex !== -1) {
+      weeklyForecast[existingApiIndex] = todayEntry;
+    } else {
+      weeklyForecast.unshift(todayEntry);
+    }
+
+    renderForecast(weeklyForecast);
+  } catch (error) {
+    console.error('Помилка завантаження погоди з Open-Meteo:', error);
+    showApiError('Не вдалося отримати прогноз погоди');
+  } finally {
+    setLoadingState(false);
   }
 }
 
@@ -204,7 +327,15 @@ if (hottestDayBtn && hottestDayOutput) {
   });
 }
 
+// Повторний виклик loadData() за кліком на кнопку «Оновити»
+if (refreshBtn) {
+  refreshBtn.addEventListener('click', () => {
+    loadData();
+  });
+}
+
 renderForecast(weeklyForecast);
+loadData();
 
 // Застосовуємо стрілкову функцію toFahrenheit до кожного дня та виводимо у консоль
 for (const item of weeklyForecast) {

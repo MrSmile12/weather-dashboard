@@ -525,3 +525,78 @@ h1, h2, h3, p {
 .add-forecast-form button[type="submit"]:hover {
   background-color: #0d3b66;
 }
+
+/* Практична робота №9: стан завантаження, кнопка «Оновити» та повідомлення про помилку API */
+.current-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.current-header-row h2 {
+  margin-bottom: 0;
+}
+
+.refresh-btn {
+  padding: 6px 14px;
+  font-size: 0.9rem;
+  font-family: inherit;
+  font-weight: 600;
+  color: #0d3b66;
+  background-color: #ffffff;
+  border: 1px solid #cce3f6;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.refresh-btn:hover:not(:disabled),
+.refresh-btn:focus:not(:disabled) {
+  background-color: #dff1ff;
+}
+
+.refresh-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.loading-status {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #dff1ff;
+  background-color: rgba(13, 59, 102, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.api-error-banner {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: #9e2a2b;
+  border: 1px solid #ffb3b3;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.api-current-summary {
+  background-color: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  font-size: 0.92rem;
+}
+
+.api-current-summary p {
+  margin-bottom: 4px;
+}
+
+.api-current-summary p:last-child {
+  margin-bottom: 0;
+}

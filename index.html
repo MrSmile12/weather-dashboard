@@ -29,7 +29,15 @@
 
     <div class="top-dashboard-row">
       <section id="current" class="panel current-weather temp-warm">
-        <h2>Поточна погода</h2>
+        <div class="current-header-row">
+          <h2>Поточна погода</h2>
+          <button type="button" id="refresh-weather-btn" class="refresh-btn">Оновити</button>
+        </div>
+        <p id="loading-status" class="loading-status" hidden aria-live="polite">Завантаження даних з Open-Meteo...</p>
+        <p id="api-error-banner" class="api-error-banner" hidden role="alert"></p>
+        <div id="api-current-summary" class="api-current-summary">
+          <p class="api-meta">Дані Open-Meteo: очікується завантаження...</p>
+        </div>
         <div class="current-main-info">
           <img class="weather-icon" src="assets/img/sunny.svg" alt="Сонячно, без опадів">
           <div>
@@ -96,7 +104,7 @@
   </main>
 
   <footer class="site-footer">
-    <p>Джерело метеоданих: навчальний макет даних Погодного дашборду.</p>
+    <p>Джерело метеоданих: навчальний макет даних та Open-Meteo API.</p>
     <p>Виконав: Аліфіренко Кирило Олександрович, група ІП-52 (ФІОТ КПІ), 2026.</p>
   </footer>
 
