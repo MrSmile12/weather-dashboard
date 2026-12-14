@@ -5,6 +5,31 @@ console.log('script.js підключено (Vue 3 + IndexedDB + Canvas + Hash S
 // Ендпоінт публічного Open-Meteo API для поточної погоди в Києві (без ключа)
 const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast?latitude=50.45&longitude=30.52&current=temperature_2m,weather_code&timezone=auto';
 
+// Практична робота №14 (Варіант 1): запити до власного локального сервера Node.js (/api/cities)
+const LOCAL_API_CITIES_URL = '/api/cities';
+
+async function fetchCitiesFromLocalApi() {
+  const response = await fetch(LOCAL_API_CITIES_URL);
+  if (!response.ok) {
+    throw new Error(`Помилка HTTP ${response.status} під час запиту до ${LOCAL_API_CITIES_URL}`);
+  }
+  const data = await response.json();
+  if (!Array.isArray(data)) {
+    throw new Error('Некоректний формат відповіді /api/cities: очікувався масив');
+  }
+  return data;
+}
+
+async function fetchCityByIdFromLocalApi(cityId) {
+  const url = `${LOCAL_API_CITIES_URL}/${encodeURIComponent(cityId)}`;
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Помилка HTTP ${response.status} під час запиту до ${url}`);
+  }
+  return await response.json();
+}
+
+
 // Ключі для localStorage та прапорця одноразової міграції в IndexedDB
 const LS_CITIES_KEY = 'weatherDashboardCities_v1';
 const LS_MIGRATED_KEY = 'weatherDashboardCitiesMigrated_v1';
@@ -673,9 +698,27 @@ async function syncSavedCitiesWeather() {
 }
 
 // Ініціалізує IndexedDB, міграцію з localStorage, миттєвий рендер зі сховища та фонове оновлення API
+async function seedCitiesFromLocalServerIfEmpty() {
+  try {
+    const serverCities = await fetchCitiesFromLocalApi();
+    for (const srvCity of serverCities) {
+      const existing = await getAllCityItems();
+      const found = existing.find(c => String(c.id) === String(srvCity.id));
+      if (!found) {
+        await putCityItem(srvCity);
+      }
+    }
+    return serverCities;
+  } catch (err) {
+    console.warn('Локальний сервер /api/cities недоступний, використовуємо локальні дані:', err);
+    return null;
+  }
+}
+
 async function initSavedCitiesStorage() {
   try {
     await migrateLocalStorageToIndexedDB();
+    await seedCitiesFromLocalServerIfEmpty();
     const storedCities = await getAllCityItems();
     saveToLocalStorage(storedCities);
     renderSavedCities(storedCities);

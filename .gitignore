@@ -1,14 +1,3 @@
-# Системні файли ОС
+node_modules/
 .DS_Store
-Thumbs.db
-desktop.ini
-
-# Конфігурації редакторів коду (VS Code, JetBrains)
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# Тимчасові файли та логи
 *.log
-npm-debug.log*

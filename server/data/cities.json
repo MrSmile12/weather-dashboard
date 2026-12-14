@@ -1,0 +1,47 @@
+[
+  {
+    "id": "kyiv",
+    "name": "Київ",
+    "lat": 50.45,
+    "lon": 30.52,
+    "temperature": null,
+    "weatherCode": null,
+    "time": "серверний список"
+  },
+  {
+    "id": "lviv",
+    "name": "Львів",
+    "lat": 49.84,
+    "lon": 24.03,
+    "temperature": null,
+    "weatherCode": null,
+    "time": "серверний список"
+  },
+  {
+    "id": "odesa",
+    "name": "Одеса",
+    "lat": 46.48,
+    "lon": 30.72,
+    "temperature": null,
+    "weatherCode": null,
+    "time": "серверний список"
+  },
+  {
+    "id": "kharkiv",
+    "name": "Харків",
+    "lat": 49.99,
+    "lon": 36.23,
+    "temperature": null,
+    "weatherCode": null,
+    "time": "серверний список"
+  },
+  {
+    "id": "dnipro",
+    "name": "Дніпро",
+    "lat": 48.46,
+    "lon": 35.05,
+    "temperature": null,
+    "weatherCode": null,
+    "time": "серверний список"
+  }
+]

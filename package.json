@@ -1,0 +1,11 @@
+{
+  "name": "weather-dashboard-server",
+  "version": "1.0.0",
+  "description": "Локальний сервер на Node.js (модуль http) для Практичної роботи №14 — Варіант 1 (Погодний дашборд)",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "keywords": ["nodejs", "http", "weather-dashboard", "lab14"],
+  "license": "ISC"
+}
